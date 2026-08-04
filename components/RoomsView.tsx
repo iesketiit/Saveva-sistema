@@ -1,0 +1,447 @@
+'use client';
+
+import React, { useState } from 'react';
+import { usePms } from '@/context/PmsContext';
+import { Room, House, RoomType, RoomState } from '@/types/pms';
+import { getTranslation } from '@/lib/i18n';
+import {
+  BedDouble,
+  Plus,
+  Edit,
+  Trash2,
+  Building2,
+  DollarSign,
+  Users,
+  Search,
+  CheckCircle2,
+  X,
+  ShieldAlert,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+export const RoomsView: React.FC = () => {
+  const { rooms, addRoom, updateRoom, deleteRoom, currentRole, language } = usePms();
+  const [houseFilter, setHouseFilter] = useState<'ALL' | House>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+  const [isAddingModalOpen, setIsAddingModalOpen] = useState(false);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
+
+  // New room form state
+  const [newNumber, setNewNumber] = useState('');
+  const [newCasa, setNewCasa] = useState<House>('CASA_BLANCA');
+  const [newType, setNewType] = useState<RoomType>('Matrimonial');
+  const [newCapacity, setNewCapacity] = useState(2);
+  const [newPrice, setNewPrice] = useState(45000);
+  const [newNotes, setNewNotes] = useState('');
+
+  const filteredRooms = rooms.filter((r) => {
+    const matchesHouse = houseFilter === 'ALL' || r.casa === houseFilter;
+    const matchesSearch =
+      r.number.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      r.type.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesHouse && matchesSearch;
+  });
+
+  const handleSaveNewRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNumber.trim()) return;
+
+    addRoom({
+      number: newNumber,
+      casa: newCasa,
+      type: newType,
+      capacity: newCapacity,
+      pricePerNight: newPrice,
+      status: 'disponible',
+      notes: newNotes,
+      photoUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
+      features: ['Wi-Fi', 'Baño Privado', 'Agua Caliente'],
+    });
+
+    setIsAddingModalOpen(false);
+    setNewNumber('');
+    setNewNotes('');
+  };
+
+  const handleSaveEditRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRoom) return;
+
+    updateRoom(editingRoom);
+    setEditingRoom(null);
+  };
+
+  return (
+    <div className="space-y-6 pb-12">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <BedDouble className="w-6 h-6 text-amber-500" />
+            <span>Inventario de Habitaciones ({rooms.length})</span>
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Administra precios, capacidad y equipamiento de Casa Blanca y Casa Amarilla.
+          </p>
+        </div>
+
+        {currentRole === 'admin' && (
+          <button
+            onClick={() => setIsAddingModalOpen(true)}
+            className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-white font-semibold rounded-2xl shadow-md hover:from-amber-600 hover:to-amber-700 active:scale-95 transition text-xs flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Agregar Habitación</span>
+          </button>
+        )}
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Buscar por número o tipo..."
+            className="w-full pl-9 pr-4 py-2 text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+        </div>
+
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs">
+          <button
+            onClick={() => setHouseFilter('ALL')}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+              houseFilter === 'ALL'
+                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-500'
+            }`}
+          >
+            Todas ({rooms.length})
+          </button>
+          <button
+            onClick={() => setHouseFilter('CASA_BLANCA')}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+              houseFilter === 'CASA_BLANCA'
+                ? 'bg-white dark:bg-slate-700 text-amber-600 shadow-sm'
+                : 'text-slate-500'
+            }`}
+          >
+            Casa Blanca (9)
+          </button>
+          <button
+            onClick={() => setHouseFilter('CASA_AMARILLA')}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+              houseFilter === 'CASA_AMARILLA'
+                ? 'bg-white dark:bg-slate-700 text-yellow-600 shadow-sm'
+                : 'text-slate-500'
+            }`}
+          >
+            Casa Amarilla (13)
+          </button>
+        </div>
+      </div>
+
+      {/* Rooms Table / Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filteredRooms.map((room) => (
+          <div
+            key={room.id}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 flex flex-col justify-between hover:border-amber-500/50 transition"
+          >
+            <div>
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="text-lg font-black text-slate-900 dark:text-white">
+                    Hab. {room.number}
+                  </span>
+                  <span className="text-xs text-slate-500 block">{room.type}</span>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
+                    room.casa === 'CASA_BLANCA'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                      : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200'
+                  }`}
+                >
+                  {room.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}
+                </span>
+              </div>
+
+              <div className="my-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-amber-500" />
+                  <span>Capacidad: {room.capacity} persona(s)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-emerald-500" />
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                    ${room.pricePerNight.toLocaleString('es-CL')} / noche
+                  </span>
+                </div>
+                {room.notes && <p className="text-[11px] text-slate-500 italic mt-1">{room.notes}</p>}
+              </div>
+
+              <div className="flex flex-wrap gap-1 mt-2">
+                {room.features.map((f, i) => (
+                  <span
+                    key={i}
+                    className="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                  >
+                    {f}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {currentRole === 'admin' && (
+              <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                <button
+                  onClick={() => setEditingRoom(room)}
+                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition text-xs flex items-center gap-1 font-semibold"
+                >
+                  <Edit className="w-3.5 h-3.5" />
+                  <span>Editar</span>
+                </button>
+                <button
+                  onClick={() => setRoomToDelete(room)}
+                  className="p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-xl transition text-xs flex items-center gap-1 font-semibold"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Eliminar</span>
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Modal: Edit Room */}
+      <AnimatePresence>
+        {editingRoom && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Editar Habitación {editingRoom.number}
+                </h3>
+                <button onClick={() => setEditingRoom(null)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEditRoom} className="space-y-4 text-xs">
+                <div>
+                  <label className="font-semibold block mb-1">Precio por Noche ($)</label>
+                  <input
+                    type="number"
+                    value={editingRoom.pricePerNight}
+                    onChange={(e) => setEditingRoom({ ...editingRoom, pricePerNight: Number(e.target.value) })}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1">Capacidad (Personas)</label>
+                  <input
+                    type="number"
+                    value={editingRoom.capacity}
+                    onChange={(e) => setEditingRoom({ ...editingRoom, capacity: Number(e.target.value) })}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1">Observaciones</label>
+                  <textarea
+                    rows={3}
+                    value={editingRoom.notes}
+                    onChange={(e) => setEditingRoom({ ...editingRoom, notes: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                  />
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl"
+                  >
+                    Guardar Cambios
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingRoom(null)}
+                    className="py-2.5 px-4 bg-slate-200 dark:bg-slate-800 rounded-xl font-semibold"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal: Add Room */}
+      <AnimatePresence>
+        {isAddingModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Crear Nueva Habitación
+                </h3>
+                <button onClick={() => setIsAddingModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveNewRoom} className="space-y-4 text-xs">
+                <div>
+                  <label className="font-semibold block mb-1">Número de Habitación</label>
+                  <input
+                    type="text"
+                    required
+                    value={newNumber}
+                    onChange={(e) => setNewNumber(e.target.value)}
+                    placeholder="Ej. 24"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1">Casa</label>
+                  <select
+                    value={newCasa}
+                    onChange={(e) => setNewCasa(e.target.value as House)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
+                  >
+                    <option value="CASA_BLANCA">Casa Blanca</option>
+                    <option value="CASA_AMARILLA">Casa Amarilla</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1">Tipo de Habitación</label>
+                  <select
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value as RoomType)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
+                  >
+                    <option value="Matrimonial">Matrimonial</option>
+                    <option value="Doble Twin">Doble Twin</option>
+                    <option value="Familiar">Familiar</option>
+                    <option value="Individual Standard">Individual Standard</option>
+                    <option value="Apartaestudio con Cocina">Apartaestudio con Cocina</option>
+                    <option value="Apartaestudio Deluxe">Apartaestudio Deluxe</option>
+                    <option value="Suite Saveva">Suite Saveva</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1">Capacidad</label>
+                    <input
+                      type="number"
+                      value={newCapacity}
+                      onChange={(e) => setNewCapacity(Number(e.target.value))}
+                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1">Precio Noche ($)</label>
+                    <input
+                      type="number"
+                      value={newPrice}
+                      onChange={(e) => setNewPrice(Number(e.target.value))}
+                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1">Observaciones</label>
+                  <textarea
+                    rows={2}
+                    value={newNotes}
+                    onChange={(e) => setNewNotes(e.target.value)}
+                    placeholder="Detalles sobre equipamiento o vista..."
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                  />
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl"
+                  >
+                    Crear Habitación
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingModalOpen(false)}
+                    className="py-2.5 px-4 bg-slate-200 dark:bg-slate-800 rounded-xl font-semibold"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {roomToDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 text-center"
+            >
+              <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <h3 className="font-bold text-lg text-slate-900 dark:text-white">¿Eliminar Habitación?</h3>
+              <p className="text-xs text-slate-500 mt-1 mb-4">
+                ¿Estás seguro de eliminar la Habitación {roomToDelete.number}? Esta acción no se puede deshacer.
+              </p>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    deleteRoom(roomToDelete.id);
+                    setRoomToDelete(null);
+                  }}
+                  className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl"
+                >
+                  Eliminar Definitivamente
+                </button>
+                <button
+                  onClick={() => setRoomToDelete(null)}
+                  className="py-2 px-4 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

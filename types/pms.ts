@@ -1,0 +1,166 @@
+export type RoomState =
+  | 'disponible'
+  | 'reservada'
+  | 'ocupada'
+  | 'checkin_hoy'
+  | 'checkout_hoy'
+  | 'pendiente_limpieza'
+  | 'limpia'
+  | 'mantenimiento'
+  | 'fumigacion'
+  | 'fuera_de_servicio';
+
+export type House = 'CASA_BLANCA' | 'CASA_AMARILLA';
+
+export type RoomType =
+  | 'Individual Standard'
+  | 'Matrimonial'
+  | 'Matrimonial Superior'
+  | 'Matrimonial Balcón'
+  | 'Doble Twin'
+  | 'Doble Standard'
+  | 'Triple'
+  | 'Triple Superior'
+  | 'Familiar'
+  | 'Familiar Deluxe'
+  | 'Apartaestudio con Cocina'
+  | 'Apartaestudio Deluxe'
+  | 'Suite Saveva';
+
+export interface Room {
+  id: string;
+  number: string;
+  casa: House;
+  type: RoomType;
+  capacity: number;
+  pricePerNight: number;
+  status: RoomState;
+  notes: string;
+  photoUrl?: string;
+  features: string[];
+}
+
+export interface Guest {
+  id: string;
+  name: string;
+  surname: string;
+  passport: string; // Documento o Pasaporte
+  nationality: string;
+  phone: string;
+  email: string;
+  whatsapp?: string;
+  dob?: string;
+  notes?: string;
+  photoUrl?: string;
+  passportDocUrl?: string;
+  totalStays: number;
+  createdAt: string;
+}
+
+export type BookingChannel = 'Directo' | 'Booking.com' | 'Airbnb' | 'Hostelworld' | 'Expedia';
+
+export type PaymentMethod =
+  | 'Efectivo'
+  | 'Transferencia'
+  | 'Transferencia Banco Estado'
+  | 'Tarjeta'
+  | 'Webpay / Tarjeta'
+  | 'Dólares USD'
+  | 'PayPal'
+  | 'Pendiente'
+  | 'Otro';
+
+export type ReservationStatus = 'confirmada' | 'ocupada' | 'finalizada' | 'cancelada';
+
+export interface PaymentRecord {
+  id: string;
+  bookingId?: string;
+  reservationId?: string;
+  type: 'ingreso' | 'egreso';
+  amount: number;
+  date: string;
+  method: PaymentMethod;
+  receptionist?: string;
+  recordedBy: string;
+  notes?: string;
+}
+
+export interface Reservation {
+  id: string;
+  code: string;
+  roomId: string;
+  guestId: string;
+  guestName: string;
+  guestPassport: string;
+  guestPhone: string;
+  checkIn: string; // YYYY-MM-DD
+  checkOut: string; // YYYY-MM-DD
+  nights: number;
+  guestsCount: number;
+  pricePerNight: number;
+  totalAmount: number;
+  paidAmount: number;
+  pendingAmount: number;
+  channel: BookingChannel;
+  status: ReservationStatus;
+  notes?: string;
+  receptionist: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  createdAt: string;
+}
+
+export type HousekeepingStatus = 'pendiente' | 'en_limpieza' | 'lista' | 'disponible';
+
+export interface CleaningTask {
+  id: string;
+  roomId: string;
+  house: House;
+  roomNumber: string;
+  status: HousekeepingStatus;
+  assignedTo?: string;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  action: string;
+  details: string;
+  entity: 'reserva' | 'habitacion' | 'huesped' | 'pago' | 'limpieza' | 'sistema';
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: 'checkin' | 'checkout' | 'limpieza' | 'pago' | 'fumigacion' | 'reserva';
+  timestamp: string;
+  read: boolean;
+  linkTab?: string;
+}
+
+export type UserRole = 'admin' | 'recepcion';
+export type Language = 'es' | 'en';
+
+export type DocumentCategory =
+  | 'cedula_pasaporte'
+  | 'comprobante_pago'
+  | 'contrato'
+  | 'documento_pdf';
+
+export interface PmsDocument {
+  id: string;
+  entityType: 'huesped' | 'reserva' | 'pago' | 'general';
+  entityId: string;
+  category: DocumentCategory;
+  name: string;
+  size: number;
+  type: string;
+  fileUrl: string;
+  uploadedAt: string;
+  notes?: string;
+}

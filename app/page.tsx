@@ -1,0 +1,189 @@
+'use client';
+
+import React, { useState } from 'react';
+import { usePms } from '@/context/PmsContext';
+import { Navbar } from '@/components/Navbar';
+import { Sidebar } from '@/components/Sidebar';
+
+// Views
+import { DashboardView } from '@/components/DashboardView';
+import { VisualMapView } from '@/components/VisualMapView';
+import { CalendarView } from '@/components/CalendarView';
+import { RoomsView } from '@/components/RoomsView';
+import { GuestsView } from '@/components/GuestsView';
+import { ReservationsView } from '@/components/ReservationsView';
+import { HousekeepingView } from '@/components/HousekeepingView';
+import { PaymentsView } from '@/components/PaymentsView';
+import { ReportsView } from '@/components/ReportsView';
+import { WhatsAppView } from '@/components/WhatsAppView';
+import { AuditLogView } from '@/components/AuditLogView';
+import { AiAssistantView } from '@/components/AiAssistantView';
+
+// Modals
+import { NewBookingModal } from '@/components/modals/NewBookingModal';
+import { CheckInModal } from '@/components/modals/CheckInModal';
+import { CheckOutModal } from '@/components/modals/CheckOutModal';
+import { NewGuestModal } from '@/components/modals/NewGuestModal';
+import { AiAssistantModal } from '@/components/modals/AiAssistantModal';
+
+export default function PmsApp() {
+  const { activeTab, setActiveTab } = usePms();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Modal triggers
+  const [isAiAssistantModalOpen, setIsAiAssistantModalOpen] = useState(false);
+  const [isNewBookingModalOpen, setIsNewBookingModalOpen] = useState(false);
+  const [bookingPreselectedRoomId, setBookingPreselectedRoomId] = useState<string | undefined>(undefined);
+  const [bookingPreselectedDateStr, setBookingPreselectedDateStr] = useState<string | undefined>(undefined);
+
+  const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
+  const [checkInResId, setCheckInResId] = useState('');
+
+  const [isCheckOutModalOpen, setIsCheckOutModalOpen] = useState(false);
+  const [checkOutResId, setCheckOutResId] = useState('');
+
+  const [isNewGuestModalOpen, setIsNewGuestModalOpen] = useState(false);
+  const [whatsAppResId, setWhatsAppResId] = useState<string | undefined>(undefined);
+
+  // Handlers
+  const handleOpenNewBooking = (roomId?: string, dateStr?: string) => {
+    setBookingPreselectedRoomId(roomId);
+    setBookingPreselectedDateStr(dateStr);
+    setIsNewBookingModalOpen(true);
+  };
+
+  const handleOpenCheckIn = (resId: string) => {
+    setCheckInResId(resId);
+    setIsCheckInModalOpen(true);
+  };
+
+  const handleOpenCheckOut = (resId: string) => {
+    setCheckOutResId(resId);
+    setIsCheckOutModalOpen(true);
+  };
+
+  const handleOpenWhatsApp = (resId: string) => {
+    setWhatsAppResId(resId);
+    setActiveTab('whatsapp');
+  };
+
+  const renderActiveView = () => {
+    switch (activeTab) {
+      case 'dashboard':
+        return (
+          <DashboardView
+            onOpenNewBooking={() => handleOpenNewBooking()}
+            onOpenCheckIn={handleOpenCheckIn}
+            onOpenCheckOut={handleOpenCheckOut}
+            onOpenWhatsApp={handleOpenWhatsApp}
+          />
+        );
+      case 'mapa':
+        return (
+          <VisualMapView
+            onOpenCheckIn={handleOpenCheckIn}
+            onOpenCheckOut={handleOpenCheckOut}
+            onOpenWhatsApp={handleOpenWhatsApp}
+            onOpenNewBookingWithRoom={(roomId) => handleOpenNewBooking(roomId)}
+          />
+        );
+      case 'calendario':
+        return (
+          <CalendarView
+            onOpenNewBookingWithDate={(roomId, dateStr) => handleOpenNewBooking(roomId, dateStr)}
+            onOpenWhatsApp={handleOpenWhatsApp}
+          />
+        );
+      case 'habitaciones':
+        return <RoomsView />;
+      case 'huespedes':
+        return <GuestsView onOpenNewGuestModal={() => setIsNewGuestModalOpen(true)} />;
+      case 'reservas':
+        return (
+          <ReservationsView
+            onOpenNewBookingModal={() => handleOpenNewBooking()}
+            onOpenCheckIn={handleOpenCheckIn}
+            onOpenCheckOut={handleOpenCheckOut}
+            onOpenWhatsApp={handleOpenWhatsApp}
+            onOpenPaymentModal={() => setActiveTab('pagos')}
+          />
+        );
+      case 'limpieza':
+        return <HousekeepingView />;
+      case 'pagos':
+        return <PaymentsView />;
+      case 'reportes':
+        return <ReportsView />;
+      case 'whatsapp':
+        return <WhatsAppView initialResId={whatsAppResId} />;
+      case 'bitacora':
+        return <AuditLogView />;
+      case 'asistente':
+        return <AiAssistantView />;
+      default:
+        return (
+          <DashboardView
+            onOpenNewBooking={() => handleOpenNewBooking()}
+            onOpenCheckIn={handleOpenCheckIn}
+            onOpenCheckOut={handleOpenCheckOut}
+            onOpenWhatsApp={handleOpenWhatsApp}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col font-sans antialiased selection:bg-amber-500 selection:text-white">
+      {/* Top Navbar */}
+      <Navbar
+        onOpenMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        onOpenAiAssistant={() => setIsAiAssistantModalOpen(true)}
+      />
+
+      {/* Main Workspace with Sidebar */}
+      <div className="flex flex-1">
+        <Sidebar
+          isMobileOpen={isMobileMenuOpen}
+          onCloseMobile={() => setIsMobileMenuOpen(false)}
+          onOpenNewBookingModal={() => handleOpenNewBooking()}
+        />
+
+        {/* Content Canvas */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden max-w-7xl mx-auto w-full">
+          {renderActiveView()}
+        </main>
+      </div>
+
+      {/* Modals */}
+      <AiAssistantModal
+        isOpen={isAiAssistantModalOpen}
+        onClose={() => setIsAiAssistantModalOpen(false)}
+        onOpenFullView={() => setActiveTab('asistente')}
+      />
+
+      <NewBookingModal
+        isOpen={isNewBookingModalOpen}
+        onClose={() => setIsNewBookingModalOpen(false)}
+        preselectedRoomId={bookingPreselectedRoomId}
+        preselectedDateStr={bookingPreselectedDateStr}
+      />
+
+      <CheckInModal
+        isOpen={isCheckInModalOpen}
+        onClose={() => setIsCheckInModalOpen(false)}
+        reservationId={checkInResId}
+      />
+
+      <CheckOutModal
+        isOpen={isCheckOutModalOpen}
+        onClose={() => setIsCheckOutModalOpen(false)}
+        reservationId={checkOutResId}
+      />
+
+      <NewGuestModal
+        isOpen={isNewGuestModalOpen}
+        onClose={() => setIsNewGuestModalOpen(false)}
+      />
+    </div>
+  );
+}
