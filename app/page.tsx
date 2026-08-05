@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { usePms } from '@/context/PmsContext';
 import { useAuth } from '@/context/AuthContext';
 import { LoginScreen } from '@/components/auth/LoginScreen';
@@ -28,6 +28,7 @@ import { CheckInModal } from '@/components/modals/CheckInModal';
 import { CheckOutModal } from '@/components/modals/CheckOutModal';
 import { NewGuestModal } from '@/components/modals/NewGuestModal';
 import { AiAssistantModal } from '@/components/modals/AiAssistantModal';
+import { OnboardingTour, onboardingSeenKey } from '@/components/OnboardingTour';
 
 // Punto de entrada real de la página: protege toda la app detrás de sesión
 // iniciada. Sin sesión válida, solo se puede ver LoginScreen — nada del PMS
@@ -87,6 +88,32 @@ function PmsApp() {
 
   const [isNewGuestModalOpen, setIsNewGuestModalOpen] = useState(false);
   const [whatsAppResId, setWhatsAppResId] = useState<string | undefined>(undefined);
+
+  // Tutorial interactivo: se muestra solo (auto) la primera vez que cada
+  // usuario inicia sesión en este navegador. Se puede reabrir manualmente
+  // desde el menú de usuario en el Navbar.
+  const [isTourOpen, setIsTourOpen] = useState(false);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    try {
+      const seen = window.localStorage.getItem(onboardingSeenKey(currentUser.username));
+      if (!seen) setIsTourOpen(true);
+    } catch {
+      // localStorage no disponible (modo privado, etc.) — simplemente no se auto-muestra.
+    }
+  }, [currentUser]);
+
+  const handleCloseTour = () => {
+    setIsTourOpen(false);
+    if (currentUser) {
+      try {
+        window.localStorage.setItem(onboardingSeenKey(currentUser.username), '1');
+      } catch {
+        // Ignorar si localStorage no está disponible.
+      }
+    }
+  };
 
   // Handlers
   const handleOpenNewBooking = (roomId?: string, dateStr?: string) => {
@@ -192,6 +219,7 @@ function PmsApp() {
       <Navbar
         onOpenMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         onOpenAiAssistant={() => setIsAiAssistantModalOpen(true)}
+        onOpenTour={() => setIsTourOpen(true)}
       />
 
       {/* Main Workspace with Sidebar */}
@@ -238,6 +266,8 @@ function PmsApp() {
         isOpen={isNewGuestModalOpen}
         onClose={() => setIsNewGuestModalOpen(false)}
       />
+
+      <OnboardingTour isOpen={isTourOpen} onClose={handleCloseTour} />
     </div>
   );
 }
