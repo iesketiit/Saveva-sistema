@@ -74,7 +74,8 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const dOut = new Date(checkOut);
   const diffTime = dOut.getTime() - dIn.getTime();
   const nights = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-  const totalAmount = (selectedRoom?.pricePerNight || 45000) * nights;
+  const roomPriceConfigured = selectedRoom?.pricePerNight != null;
+  const totalAmount = (selectedRoom?.pricePerNight ?? 0) * nights;
   const pendingAmount = Math.max(0, totalAmount - initialPayment);
 
   const handleCreateInlineGuest = (e: React.FormEvent) => {
@@ -98,6 +99,13 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const handleSubmitBooking = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+
+    if (!roomPriceConfigured) {
+      setErrorMsg(
+        `La Habitación ${selectedRoom.number} no tiene un precio configurado. Ve a Habitaciones y define el precio por noche antes de crear la reserva.`
+      );
+      return;
+    }
 
     // Check for double booking collision
     const hasCollision = reservations.some((res) => {
@@ -126,7 +134,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       checkOut,
       nights,
       guestsCount,
-      pricePerNight: selectedRoom?.pricePerNight || 45000,
+      pricePerNight: selectedRoom?.pricePerNight ?? 0,
       paidAmount: initialPayment,
       channel,
       status: 'confirmada',
@@ -186,7 +194,9 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                   .filter((r) => r.bookable)
                   .map((r) => (
                     <option key={r.id} value={r.id}>
-                      Hab. {r.number} ({r.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}) - {r.type} (${r.pricePerNight.toLocaleString('es-CL')}/noche)
+                      Hab. {r.number} ({r.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}) - {r.type} (
+                      {r.pricePerNight != null ? `$${r.pricePerNight.toLocaleString('es-CL')}/noche` : 'precio sin configurar'}
+                      )
                     </option>
                   ))}
               </select>
