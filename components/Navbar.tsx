@@ -13,7 +13,6 @@ import {
   Sparkles,
   ShieldCheck,
   UserCheck,
-  Building2,
   Menu,
   X,
   CheckCircle2,
@@ -78,24 +77,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <div
             onClick={() => setActiveTab('dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer group select-none"
+            className="flex items-center gap-2 cursor-pointer group select-none"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-white shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white leading-none">
-                  HOSTAL SAVEVA
-                </span>
-                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                  PMS
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-none mt-0.5 hidden sm:block">
-                Casa Blanca & Casa Amarilla
-              </p>
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/saveva-logo-full.png"
+              alt="Hostal Saveva"
+              className="h-9 w-auto object-contain group-hover:scale-105 transition-transform"
+            />
+            <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hidden sm:inline-block">
+              PMS
+            </span>
           </div>
         </div>
 

@@ -59,6 +59,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const navContent = (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 w-64 p-4 select-none">
+      {/* Brand */}
+      <div className="mb-4 px-1 hidden md:block">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/saveva-logo-full.png" alt="Hostal Saveva" className="h-8 w-auto object-contain" />
+      </div>
+
       {/* Quick Action + Booking Button */}
       <div className="mb-4">
         <button
@@ -140,7 +146,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           />
           <div className="relative w-72 max-w-full bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col z-10">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="font-bold text-slate-900 dark:text-white">Menú Hostal Saveva</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/saveva-logo-full.png" alt="Hostal Saveva" className="h-7 w-auto object-contain" />
               <button
                 onClick={onCloseMobile}
                 className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
