@@ -27,6 +27,7 @@ import {
   INITIAL_PAYMENTS,
 } from '@/lib/pms-initial-data';
 import { dataService } from '@/lib/services';
+import { useAuth } from '@/context/AuthContext';
 
 interface PmsContextType {
   // State
@@ -44,7 +45,6 @@ interface PmsContextType {
 
   // State setters & Actions
   setActiveTab: (tab: string) => void;
-  setCurrentRole: (role: UserRole) => void;
   setLanguage: (lang: Language) => void;
   setTheme: (theme: 'light' | 'dark') => void;
 
@@ -99,7 +99,12 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
-  const [currentRole, setCurrentRole] = useState<UserRole>('admin');
+
+  // El rol activo viene de la sesión autenticada (AuthContext), no de un
+  // toggle local. Mientras carga la sesión o si por algún motivo no hay
+  // usuario, se asume el rol menos privilegiado.
+  const { currentUser } = useAuth();
+  const currentRole: UserRole = currentUser?.role ?? 'recepcion';
 
   const [language, setLanguage] = useState<Language>('es');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -167,8 +172,8 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newLog: AuditLog = {
       id: `audit-${Date.now()}`,
       timestamp: new Date().toLocaleString('es-CL'),
-      userId: currentRole === 'admin' ? 'usr-admin' : 'usr-rec',
-      userName: currentRole === 'admin' ? 'Administrador' : 'Recepción',
+      userId: currentUser?.id || (currentRole === 'admin' ? 'usr-admin' : 'usr-rec'),
+      userName: currentUser?.name || (currentRole === 'admin' ? 'Administrador' : 'Recepción'),
       action,
       details,
       entity,
@@ -327,7 +332,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Workflows: Check-In & Check-Out
-  const performCheckIn = (reservationId: string, receptionist = 'Recepción Saveva', notes?: string) => {
+  const performCheckIn = (reservationId: string, receptionist = currentUser?.name || 'Recepción Saveva', notes?: string) => {
     const res = reservations.find((r) => r.id === reservationId);
     if (!res) return;
 
@@ -356,7 +361,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const performCheckOut = (reservationId: string, receptionist = 'Recepción Saveva', notes?: string) => {
+  const performCheckOut = (reservationId: string, receptionist = currentUser?.name || 'Recepción Saveva', notes?: string) => {
     const res = reservations.find((r) => r.id === reservationId);
     if (!res) return;
 
@@ -531,7 +536,6 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeTab,
         globalQuery,
         setActiveTab,
-        setCurrentRole,
         setLanguage,
         setTheme,
         setGlobalQuery,
