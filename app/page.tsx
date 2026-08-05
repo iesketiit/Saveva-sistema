@@ -33,12 +33,30 @@ import { AiAssistantModal } from '@/components/modals/AiAssistantModal';
 // iniciada. Sin sesión válida, solo se puede ver LoginScreen — nada del PMS
 // se renderiza ni es accesible.
 export default function Page() {
-  const { currentUser, isLoading } = useAuth();
+  const { currentUser, isLoading, loadError } = useAuth();
 
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-xs text-slate-400">
         Cargando...
+      </div>
+    );
+  }
+
+  // Diagnóstico: antes, si authService.getCurrentUser() fallaba (reglas de
+  // Firestore no publicadas, configuración de Firebase incompleta, etc.),
+  // la pantalla se quedaba en "Cargando..." para siempre sin ninguna pista.
+  // Ahora se muestra el error real y se puede seguir usando el login normal.
+  if (loadError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 dark:bg-slate-950 p-6 text-center">
+        <p className="text-sm font-semibold text-red-500">No se pudo verificar la sesión</p>
+        <p className="max-w-md text-xs text-slate-500 dark:text-slate-400 break-words">{loadError}</p>
+        <p className="max-w-md text-xs text-slate-400 dark:text-slate-500">
+          Revisa la configuración de Firebase (variables de entorno, reglas de Firestore publicadas,
+          dominio autorizado en Authentication) y vuelve a cargar la página.
+        </p>
+        <LoginScreen />
       </div>
     );
   }
