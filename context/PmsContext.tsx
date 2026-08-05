@@ -26,6 +26,7 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_PAYMENTS,
 } from '@/lib/pms-initial-data';
+import { dataService } from '@/lib/services';
 
 interface PmsContextType {
   // State
@@ -107,47 +108,49 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [globalQuery, setGlobalQuery] = useState<string>('');
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Load saved state on mount to prevent SSR/client hydration mismatch
+  // Load saved state on mount to prevent SSR/client hydration mismatch.
+  // Toda la carga pasa por dataService (lib/services) — nunca localStorage directo.
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
       try {
-        const savedRooms = localStorage.getItem('saveva_rooms');
-        if (savedRooms) setRooms(JSON.parse(savedRooms));
+        const [savedRooms, savedGuests, savedRes, savedTheme, savedLang] = await Promise.all([
+          dataService.loadJSON<Room[]>('saveva_rooms'),
+          dataService.loadJSON<Guest[]>('saveva_guests'),
+          dataService.loadJSON<Reservation[]>('saveva_reservations'),
+          dataService.loadString('saveva_theme'),
+          dataService.loadString('saveva_lang'),
+        ]);
 
-        const savedGuests = localStorage.getItem('saveva_guests');
-        if (savedGuests) setGuests(JSON.parse(savedGuests));
+        if (cancelled) return;
 
-        const savedRes = localStorage.getItem('saveva_reservations');
-        if (savedRes) setReservations(JSON.parse(savedRes));
-
-        const savedTheme = localStorage.getItem('saveva_theme');
-        if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme as 'light' | 'dark');
-
-        const savedLang = localStorage.getItem('saveva_lang');
+        if (savedRooms) setRooms(savedRooms);
+        if (savedGuests) setGuests(savedGuests);
+        if (savedRes) setReservations(savedRes);
+        if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme);
         if (savedLang === 'es' || savedLang === 'en') setLanguage(savedLang as Language);
       } catch {
         // Ignore
       } finally {
-        setIsLoaded(true);
+        if (!cancelled) setIsLoaded(true);
       }
     }, 0);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
-  // Save changes to localStorage only after initial load completes
+  // Save changes via dataService only after initial load completes.
   useEffect(() => {
     if (!isLoaded) return;
-    try {
-      localStorage.getItem('saveva_rooms');
-      localStorage.setItem('saveva_rooms', JSON.stringify(rooms));
-      localStorage.setItem('saveva_guests', JSON.stringify(guests));
-      localStorage.setItem('saveva_reservations', JSON.stringify(reservations));
-      localStorage.setItem('saveva_theme', theme);
-      localStorage.setItem('saveva_lang', language);
-    } catch {
-      // Ignore
-    }
+    dataService.saveJSON('saveva_rooms', rooms);
+    dataService.saveJSON('saveva_guests', guests);
+    dataService.saveJSON('saveva_reservations', reservations);
+    dataService.saveString('saveva_theme', theme);
+    dataService.saveString('saveva_lang', language);
   }, [isLoaded, rooms, guests, reservations, theme, language]);
 
   // Sync html element theme
