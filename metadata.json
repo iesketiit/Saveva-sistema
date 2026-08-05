@@ -1,6 +1,0 @@
-{
-  "name": "Hostal Saveva PMS",
-  "description": "Sistema completo de gestión hotelera, reservas, ocupación y recepción para Hostal Saveva",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
