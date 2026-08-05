@@ -31,7 +31,7 @@ interface GuestsViewProps {
 }
 
 export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) => {
-  const { guests, reservations, language } = usePms();
+  const { guests, reservations, rooms, language } = usePms();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
   const [whatsAppGuest, setWhatsAppGuest] = useState<Guest | null>(null);
@@ -311,6 +311,13 @@ export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) =
         reservation={
           whatsAppGuest
             ? reservations.find((r) => r.guestId === whatsAppGuest.id)
+            : null
+        }
+        casa={
+          whatsAppGuest
+            ? rooms.find(
+                (rm) => rm.id === reservations.find((r) => r.guestId === whatsAppGuest.id)?.roomId
+              )?.casa
             : null
         }
       />
