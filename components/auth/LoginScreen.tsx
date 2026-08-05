@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { authService } from '@/lib/services';
-import { Building2, Lock, User, AlertCircle, ArrowLeft, ShieldQuestion, CheckCircle2 } from 'lucide-react';
+import { Lock, User, AlertCircle, ArrowLeft, ShieldQuestion, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 type ScreenMode = 'login' | 'forgot-username' | 'forgot-question' | 'forgot-success';
@@ -91,10 +91,12 @@ export const LoginScreen: React.FC = () => {
       >
         {/* Brand */}
         <div className="flex flex-col items-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-white shadow-md shadow-amber-500/20 mb-3">
-            <Building2 className="w-7 h-7" />
-          </div>
-          <h1 className="font-bold text-xl text-slate-900 dark:text-white">HOSTAL SAVEVA</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/saveva-logo-full.png"
+            alt="Hostal Saveva"
+            className="h-16 w-auto object-contain mb-3"
+          />
           <p className="text-xs text-slate-500">Sistema de Gestión Hotelera (PMS)</p>
         </div>
 
