@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
+import { useAuth } from '@/context/AuthContext';
+import { LoginScreen } from '@/components/auth/LoginScreen';
 import { Navbar } from '@/components/Navbar';
 import { Sidebar } from '@/components/Sidebar';
 
@@ -18,6 +20,7 @@ import { ReportsView } from '@/components/ReportsView';
 import { WhatsAppView } from '@/components/WhatsAppView';
 import { AuditLogView } from '@/components/AuditLogView';
 import { AiAssistantView } from '@/components/AiAssistantView';
+import { UsersView } from '@/components/UsersView';
 
 // Modals
 import { NewBookingModal } from '@/components/modals/NewBookingModal';
@@ -26,7 +29,29 @@ import { CheckOutModal } from '@/components/modals/CheckOutModal';
 import { NewGuestModal } from '@/components/modals/NewGuestModal';
 import { AiAssistantModal } from '@/components/modals/AiAssistantModal';
 
-export default function PmsApp() {
+// Punto de entrada real de la página: protege toda la app detrás de sesión
+// iniciada. Sin sesión válida, solo se puede ver LoginScreen — nada del PMS
+// se renderiza ni es accesible.
+export default function Page() {
+  const { currentUser, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-xs text-slate-400">
+        Cargando...
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <LoginScreen />;
+  }
+
+  return <PmsApp />;
+}
+
+function PmsApp() {
+  const { currentUser } = useAuth();
   const { activeTab, setActiveTab } = usePms();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -120,6 +145,17 @@ export default function PmsApp() {
         return <AuditLogView />;
       case 'asistente':
         return <AiAssistantView />;
+      case 'usuarios':
+        return currentUser?.role === 'admin' ? (
+          <UsersView />
+        ) : (
+          <DashboardView
+            onOpenNewBooking={() => handleOpenNewBooking()}
+            onOpenCheckIn={handleOpenCheckIn}
+            onOpenCheckOut={handleOpenCheckOut}
+            onOpenWhatsApp={handleOpenWhatsApp}
+          />
+        );
       default:
         return (
           <DashboardView
