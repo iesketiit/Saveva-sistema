@@ -3,6 +3,21 @@
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
 import { getTranslation } from '@/lib/i18n';
+import type { House } from '@/types/pms';
+
+const HOSTAL_DIRECCION = 'Cl. 48D #68-46, Medellín / Laureles';
+
+const WIFI_INFO: Record<House, string> = {
+  CASA_BLANCA: '📶 Red Wi-Fi: hostalsaveva\n🔑 Clave Wi-Fi: laureles.saveva',
+  CASA_AMARILLA: '📶 Red Wi-Fi: Saveva-ext / Saveva\n🔑 Clave Wi-Fi: saveva2016',
+};
+
+function getWifiText(casa?: House | null): string {
+  if (casa === 'CASA_BLANCA' || casa === 'CASA_AMARILLA') {
+    return WIFI_INFO[casa];
+  }
+  return `Casa Blanca:\n${WIFI_INFO.CASA_BLANCA}\n\nCasa Amarilla:\n${WIFI_INFO.CASA_AMARILLA}`;
+}
 import {
   MessageSquare,
   Phone,
@@ -19,11 +34,12 @@ interface WhatsAppViewProps {
 }
 
 export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
-  const { reservations, language } = usePms();
+  const { reservations, rooms, language } = usePms();
   const [selectedResId, setSelectedResId] = useState<string>(initialResId || reservations[0]?.id || '');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
   const selectedRes = reservations.find((r) => r.id === selectedResId) || reservations[0];
+  const selectedCasa = selectedRes ? rooms.find((rm) => rm.id === selectedRes.roomId)?.casa : null;
 
   const templates = [
     {
@@ -37,14 +53,14 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
       title: '2. Recordatorio de Check-In & Llegada',
       type: 'llegada',
       text: selectedRes
-        ? `Hola ${selectedRes.guestName} ✨ Te recordamos que tu Check-In en Hostal Saveva es el día ${selectedRes.checkIn} a partir de las 14:00 hrs.\n\n📍 Ubicación: Hostal Saveva, San Pedro de Atacama.\n🔑 Si llegas después de las 20:00 hrs, por favor avísanos por este medio para coordinar tu recepción.`
+        ? `Hola ${selectedRes.guestName} ✨ Te recordamos que tu Check-In en Hostal Saveva es el día ${selectedRes.checkIn} a partir de las 14:00 hrs.\n\n📍 Ubicación: Hostal Saveva, ${HOSTAL_DIRECCION}.\n🔑 Si llegas después de las 20:00 hrs, por favor avísanos por este medio para coordinar tu recepción.`
         : '',
     },
     {
       title: '3. Instrucciones de Llegada & WiFi',
       type: 'instrucciones',
       text: selectedRes
-        ? `¡Bienvenido a Hostal Saveva, ${selectedRes.guestName}! 🌴\n\n📶 Red Wi-Fi: Hostal_Saveva_Guest\n🔑 Clave Wi-Fi: SavevaAtacama2026\n⏰ Horario Desayuno: 07:30 - 10:00 hrs\n🧹 Limpieza de habitación diaria previa solicitud.\n\n¡Que disfrutes tu estadía!`
+        ? `¡Bienvenido a Hostal Saveva, ${selectedRes.guestName}! 🏡\n\n${getWifiText(selectedCasa)}\n⏰ Horario Desayuno: 07:30 - 10:00 hrs\n🧹 Limpieza de habitación diaria previa solicitud.\n\n¡Que disfrutes tu estadía!`
         : '',
     },
     {
@@ -58,7 +74,7 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
       title: '5. Agradecimiento & Despedida',
       type: 'despedida',
       text: selectedRes
-        ? `¡Muchas gracias por alojarte en Hostal Saveva, ${selectedRes.guestName}! 😊\nEsperamos que hayas disfrutado Atacama. Te agradeceríamos mucho si nos dejas un comentario en Booking/Google. ¡Buen viaje de regreso!`
+        ? `¡Muchas gracias por alojarte en Hostal Saveva, ${selectedRes.guestName}! 😊\nEsperamos que hayas disfrutado tu paso por Medellín. Te agradeceríamos mucho si nos dejas un comentario en Booking/Google. ¡Buen viaje de regreso!`
         : '',
     },
   ];

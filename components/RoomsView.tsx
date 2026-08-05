@@ -55,7 +55,7 @@ export const RoomsView: React.FC = () => {
       pricePerNight: newPrice,
       status: 'disponible',
       notes: newNotes,
-      features: ['Wi-Fi', 'Baño Privado', 'Agua Caliente'],
+      features: ['Wi-Fi', 'Baño Privado'],
       bookable: true,
       // Las habitaciones agregadas manualmente nunca son "fijas": el inventario
       // fijo del hostal (1–18, 20–23) se precarga en lib/pms-initial-data.ts.
