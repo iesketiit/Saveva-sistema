@@ -79,8 +79,10 @@ async function authFetch(path: string, body: unknown): Promise<Response> {
 export class FirebaseAuthService implements AuthService {
   async login(username: string, password: string): Promise<AuthResult> {
     const email = usernameToSyntheticEmail(username);
+    let signedIn = false;
     try {
       const credential = await signInWithEmailAndPassword(auth, email, password);
+      signedIn = true;
       const profile = await fetchProfile(credential.user.uid);
 
       if (!profile || !profile.active) {
@@ -89,7 +91,16 @@ export class FirebaseAuthService implements AuthService {
       }
 
       return { success: true, user: toPublicUser(credential.user.uid, profile) };
-    } catch {
+    } catch (err) {
+      // Si ya se inició sesión en Firebase Auth pero algo después falló
+      // (ej. no se pudo leer el perfil por reglas de Firestore no
+      // publicadas), antes se quedaba una sesión "a medias" sin cerrar,
+      // y la próxima carga de la app se quedaba pegada en "Cargando...".
+      // Ahora siempre se cierra esa sesión parcial antes de reportar error.
+      if (signedIn) {
+        console.error('FirebaseAuthService.login: falló tras autenticar, cerrando sesión parcial:', err);
+        await signOut(auth).catch(() => {});
+      }
       // No distinguir "usuario no existe" de "contraseña incorrecta":
       // mismo mensaje genérico que la implementación local.
       return { success: false, message: GENERIC_LOGIN_ERROR };
@@ -102,19 +113,38 @@ export class FirebaseAuthService implements AuthService {
 
   async getCurrentUser(): Promise<PublicUser | null> {
     return new Promise((resolve) => {
-      const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        unsubscribe();
-        if (!firebaseUser) {
+      const unsubscribe = onAuthStateChanged(
+        auth,
+        async (firebaseUser) => {
+          unsubscribe();
+          if (!firebaseUser) {
+            resolve(null);
+            return;
+          }
+          try {
+            const profile = await fetchProfile(firebaseUser.uid);
+            if (!profile || !profile.active) {
+              resolve(null);
+              return;
+            }
+            resolve(toPublicUser(firebaseUser.uid, profile));
+          } catch (err) {
+            // Antes, si fetchProfile fallaba (ej. reglas de Firestore no
+            // publicadas todavía), esta promesa nunca se resolvía y la
+            // pantalla se quedaba en "Cargando..." para siempre. Ahora se
+            // resuelve como "sin sesión" y se loguea el motivo real.
+            console.error('FirebaseAuthService.getCurrentUser: fetchProfile falló:', err);
+            resolve(null);
+          }
+        },
+        (err) => {
+          // onAuthStateChanged también puede fallar (ej. dominio no
+          // autorizado, configuración de Firebase incompleta). Mismo
+          // arreglo: nunca dejar la promesa colgada.
+          console.error('FirebaseAuthService.getCurrentUser: onAuthStateChanged falló:', err);
           resolve(null);
-          return;
         }
-        const profile = await fetchProfile(firebaseUser.uid);
-        if (!profile || !profile.active) {
-          resolve(null);
-          return;
-        }
-        resolve(toPublicUser(firebaseUser.uid, profile));
-      });
+      );
     });
   }
 
