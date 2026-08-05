@@ -8,6 +8,7 @@ export type RoomState =
   | 'limpia'
   | 'mantenimiento'
   | 'fumigacion'
+  | 'uso_interno'
   | 'fuera_de_servicio';
 
 export type House = 'CASA_BLANCA' | 'CASA_AMARILLA';
@@ -30,7 +31,8 @@ export interface Room {
   casa: House;
   type: RoomType;
   capacity: number;
-  pricePerNight: number;
+  // null = precio aún no configurado por el Administrador.
+  pricePerNight: number | null;
   status: RoomState;
   notes: string;
   photoUrl?: string;
