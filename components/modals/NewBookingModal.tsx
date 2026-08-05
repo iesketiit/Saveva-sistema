@@ -182,11 +182,13 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                 onChange={(e) => setRoomId(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
               >
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    Hab. {r.number} ({r.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}) - {r.type} (${r.pricePerNight.toLocaleString('es-CL')}/noche)
-                  </option>
-                ))}
+                {rooms
+                  .filter((r) => r.bookable)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      Hab. {r.number} ({r.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}) - {r.type} (${r.pricePerNight.toLocaleString('es-CL')}/noche)
+                    </option>
+                  ))}
               </select>
             </div>
 
