@@ -12,20 +12,17 @@ export type RoomState =
 
 export type House = 'CASA_BLANCA' | 'CASA_AMARILLA';
 
+// Tipos reales existentes en la distribución física de Hostal Saveva.
+// No agregar tipos nuevos sin confirmar que corresponden a una habitación real.
 export type RoomType =
-  | 'Individual Standard'
+  | 'Camarote'
+  | 'Sencilla'
   | 'Matrimonial'
-  | 'Matrimonial Superior'
-  | 'Matrimonial Balcón'
-  | 'Doble Twin'
-  | 'Doble Standard'
-  | 'Triple'
-  | 'Triple Superior'
-  | 'Familiar'
-  | 'Familiar Deluxe'
-  | 'Apartaestudio con Cocina'
-  | 'Apartaestudio Deluxe'
-  | 'Suite Saveva';
+  | 'Sencilla + Sofá Cama'
+  | 'Semi Matrimonial + Sofá Cama'
+  | 'Matrimonial + Sofá'
+  | 'Apartaestudio'
+  | 'Uso Interno';
 
 export interface Room {
   id: string;
@@ -38,6 +35,13 @@ export interface Room {
   notes: string;
   photoUrl?: string;
   features: string[];
+  // Información física fija — NO debe modificarse desde la UI de edición.
+  // false únicamente para la Habitación 6 (uso interno del dueño).
+  bookable: boolean;
+  // true para las 22 habitaciones precargadas del hostal real.
+  // Protege contra eliminación accidental; una habitación con fixed:true
+  // no puede eliminarse desde RoomsView.
+  fixed: boolean;
 }
 
 export interface Guest {
