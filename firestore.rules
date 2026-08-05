@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// Pega esto en Firebase Console → Firestore Database → Reglas → Publicar.
+// (No se puede desplegar desde este entorno sin la CLI de Firebase, así que
+// es manual — ver README-FIREBASE-SETUP.md paso 4.)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveAdmin() {
+      return isSignedIn() && myProfile().active == true && myProfile().role == 'admin';
+    }
+
+    // Estado del PMS (habitaciones, huéspedes, reservas, tema, idioma…).
+    // Cualquier usuario con sesión activa puede leer/escribir — el control
+    // más fino de "quién puede hacer qué" (admin vs recepción) ya vive en
+    // la UI/lógica de la app, igual que en la Fase 2 con localStorage.
+    match /pms_state/{key} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Metadatos de documentos subidos (Fase 4 — archivos en Cloudinary,
+    // solo la referencia/metadata vive en Firestore). Igual que
+    // pms_state: cualquier usuario con sesión puede leer/escribir, el
+    // control fino ya vive en la UI.
+    match /documents/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Perfiles de usuario del sistema. Un usuario puede leer su propio
+    // perfil (lo necesita AuthContext); solo un admin activo puede leer la
+    // lista completa (UsersView) o modificar cualquier perfil. La creación,
+    // desactivación y reseteo de contraseña de OTROS usuarios pasa siempre
+    // por /api/auth/* con el SDK de Admin (que ignora estas reglas), así
+    // que aquí basta con proteger la lectura/edición directa desde el
+    // cliente.
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isActiveAdmin());
+      allow list: if isActiveAdmin();
+      allow write: if isActiveAdmin();
+    }
+  }
+}
