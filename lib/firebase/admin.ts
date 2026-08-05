@@ -46,6 +46,10 @@ function buildAdminApp(): App {
     ? Buffer.from(rawPrivateKeyB64, 'base64').toString('utf8')
     : (rawPrivateKey as string).replace(/\\n/g, '\n');
 
+  // DEBUG TEMPORAL — no expone secretos, solo confirma qué está leyendo
+  // el proceso desde las env vars de Vercel. Quitar una vez resuelto.
+  console.log('[firebase/admin DEBUG] projectId=%o clientEmail=%o pkStartsWith=%o pkEndsWith=%o pkLength=%o', JSON.stringify(projectId), JSON.stringify(clientEmail), privateKey.slice(0, 30), privateKey.slice(-30), privateKey.length);
+
   return initializeApp({
     credential: cert({ projectId, clientEmail, privateKey }),
   });
