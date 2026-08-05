@@ -28,16 +28,16 @@ export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseC
 
 export const auth = getAuth(firebaseApp);
 
-// initializeFirestore (en vez de getFirestore) con
-// experimentalAutoDetectLongPolling: algunas redes (datos móviles,
-// WiFi corporativo, ciertos proxies) bloquean el canal de streaming
-// (WebChannel) que Firestore usa por defecto, y el SDK termina fallando
-// con "client is offline" aunque el resto de Firebase (Authentication)
-// funcione perfecto. Este ajuste hace que el SDK detecte esa situación y
-// use long-polling automáticamente en su lugar — es el arreglo estándar
-// recomendado por Firebase para este error exacto.
+// initializeFirestore (en vez de getFirestore) forzando long-polling:
+// Firestore por defecto intenta usar streaming en tiempo real (WebChannel),
+// que falla con "client is offline" en ciertas redes/dispositivos que no
+// negocian bien ese tipo de conexión (antes se probó "auto-detect", que no
+// siempre alcanza a activarse a tiempo). Forzarlo directamente es más
+// lento por request pero muchísimo más compatible — funciona igual en
+// cualquier red, navegador o dispositivo, sin pedirle nada especial a quien
+// use la app.
 export const db = initializeFirestore(firebaseApp, {
-  experimentalAutoDetectLongPolling: true,
+  experimentalForceLongPolling: true,
 });
 
 // Soporte opcional para el emulador local de Firebase en desarrollo.
