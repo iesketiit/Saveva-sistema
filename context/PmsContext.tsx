@@ -83,6 +83,11 @@ interface PmsContextType {
   markAllNotificationsRead: () => void;
   addAuditLog: (action: string, details: string, entity: AuditLog['entity']) => void;
 
+  // Danger zone: deja todas las habitaciones fijas disponibles y sin precio
+  // (salvo la 6, uso interno), y borra huéspedes, reservas, pagos, tareas de
+  // limpieza y notificaciones. No borra usuarios ni la bitácora de auditoría.
+  resetSystemData: () => void;
+
   // Search
   globalQuery: string;
   setGlobalQuery: (query: string) => void;
@@ -530,6 +535,31 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
+  // Danger zone: vuelve las habitaciones fijas a su estado limpio original
+  // (disponible, sin precio, sin notas de ocupación — salvo la 6, uso
+  // interno) y borra huéspedes, reservas, pagos, tareas de limpieza y
+  // notificaciones. Pensado para dejar el sistema listo para operar desde
+  // cero, sin tener que tocar la base de datos directamente.
+  const resetSystemData = () => {
+    setRooms((prev) =>
+      prev.map((r) =>
+        r.id === 'room-6'
+          ? { ...r, pricePerNight: null, status: 'uso_interno' }
+          : { ...r, pricePerNight: null, status: 'disponible', notes: r.fixed ? r.notes : '' }
+      )
+    );
+    setGuests([]);
+    setReservations([]);
+    setPayments([]);
+    setCleaningTasks([]);
+    setNotifications([]);
+    addAuditLog(
+      'Reinicio del Sistema',
+      'Se eliminaron huéspedes, reservas, pagos y tareas de limpieza; las habitaciones quedaron disponibles y sin precio.',
+      'sistema'
+    );
+  };
+
   return (
     <PmsContext.Provider
       value={{
@@ -566,6 +596,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         markNotificationRead,
         markAllNotificationsRead,
         addAuditLog,
+        resetSystemData,
       }}
     >
       {children}
