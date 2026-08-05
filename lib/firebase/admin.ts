@@ -26,18 +26,25 @@ function buildAdminApp(): App {
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
+  const rawPrivateKeyB64 = process.env.FIREBASE_PRIVATE_KEY_BASE64;
 
-  if (!projectId || !clientEmail || !rawPrivateKey) {
+  if (!projectId || !clientEmail || (!rawPrivateKey && !rawPrivateKeyB64)) {
     throw new Error(
-      'Faltan variables de entorno de Firebase Admin (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY). ' +
+      'Faltan variables de entorno de Firebase Admin (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, ' +
+        'y FIREBASE_PRIVATE_KEY o FIREBASE_PRIVATE_KEY_BASE64). ' +
         'Configúralas en Vercel antes de usar cualquier ruta /api/auth/* o /api/setup/*.'
     );
   }
 
-  // Vercel guarda las variables de entorno como texto plano de una sola
-  // línea, así que los saltos de línea de la private key llegan como "\n"
-  // literales en vez de saltos reales. Hay que revertir eso.
-  const privateKey = rawPrivateKey.replace(/\\n/g, '\n');
+  // Preferimos la variante en Base64 (FIREBASE_PRIVATE_KEY_BASE64) porque no
+  // tiene saltos de línea ni barras invertidas, así que copiar/pegar desde
+  // el celular no puede corromperla. Si no está definida, caemos al formato
+  // clásico: Vercel guarda las env vars como texto de una sola línea, así
+  // que los saltos de línea de la private key llegan como "\n" literales en
+  // vez de saltos reales, y hay que revertir eso.
+  const privateKey = rawPrivateKeyB64
+    ? Buffer.from(rawPrivateKeyB64, 'base64').toString('utf8')
+    : (rawPrivateKey as string).replace(/\\n/g, '\n');
 
   return initializeApp({
     credential: cert({ projectId, clientEmail, privateKey }),
