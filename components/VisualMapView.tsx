@@ -109,6 +109,14 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
           text: 'text-slate-700 dark:text-slate-300',
           label: status === 'mantenimiento' ? 'Mantenimiento' : 'Fuera Servicio',
         };
+      case 'uso_interno':
+        return {
+          bg: 'bg-violet-50 dark:bg-violet-950/40',
+          border: 'border-violet-300 dark:border-violet-800',
+          badge: 'bg-violet-600 text-white',
+          text: 'text-violet-700 dark:text-violet-300',
+          label: 'Uso Interno',
+        };
       default:
         return {
           bg: 'bg-slate-50 dark:bg-slate-800',
@@ -199,7 +207,10 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                   </div>
                 ) : (
                   <div className="text-xs text-slate-500 italic">
-                    Capacidad: {room.capacity} pers. • ${room.pricePerNight.toLocaleString('es-CL')}/noche
+                    Capacidad: {room.capacity} pers. •{' '}
+                    {room.pricePerNight != null
+                      ? `$${room.pricePerNight.toLocaleString('es-CL')}/noche`
+                      : 'precio sin configurar'}
                   </div>
                 )}
               </div>
@@ -342,7 +353,9 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                   <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700/50">
                     <span className="text-slate-400 block">Precio / Noche:</span>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      ${selectedRoom.pricePerNight.toLocaleString('es-CL')}
+                      {selectedRoom.pricePerNight != null
+                        ? `$${selectedRoom.pricePerNight.toLocaleString('es-CL')}`
+                        : 'Sin configurar'}
                     </span>
                   </div>
                 </div>

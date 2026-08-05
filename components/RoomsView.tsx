@@ -187,9 +187,15 @@ export const RoomsView: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <DollarSign className="w-4 h-4 text-emerald-500" />
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    ${room.pricePerNight.toLocaleString('es-CL')} / noche
-                  </span>
+                  {room.pricePerNight != null ? (
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      ${room.pricePerNight.toLocaleString('es-CL')} / noche
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-amber-600 dark:text-amber-400">
+                      Precio sin configurar
+                    </span>
+                  )}
                 </div>
                 {room.notes && <p className="text-[11px] text-slate-500 italic mt-1">{room.notes}</p>}
               </div>
@@ -262,8 +268,14 @@ export const RoomsView: React.FC = () => {
                   <label className="font-semibold block mb-1">Precio por Noche ($)</label>
                   <input
                     type="number"
-                    value={editingRoom.pricePerNight}
-                    onChange={(e) => setEditingRoom({ ...editingRoom, pricePerNight: Number(e.target.value) })}
+                    placeholder="Sin configurar"
+                    value={editingRoom.pricePerNight ?? ''}
+                    onChange={(e) =>
+                      setEditingRoom({
+                        ...editingRoom,
+                        pricePerNight: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
                     className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
                   />
                 </div>
