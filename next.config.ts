@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   },
   output: 'standalone',
   transpilePackages: ['motion'],
+  // firebase-admin usa dependencias nativas/gRPC que no deben pasar por el
+  // bundler de Next — se dejan como paquete externo de Node normal. Sin
+  // esto, `next build` con output: 'standalone' puede fallar o inflar
+  // innecesariamente el bundle de las rutas /api/auth/* y /api/setup/*.
+  serverExternalPackages: ['firebase-admin'],
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
