@@ -18,6 +18,7 @@ import {
   X,
   PlusCircle,
   Building,
+  UserCog,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -46,6 +47,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'whatsapp', label: getTranslation(language, 'navWhatsApp'), icon: MessageSquare },
     { id: 'bitacora', label: getTranslation(language, 'navAuditLog'), icon: History },
     { id: 'asistente', label: getTranslation(language, 'navAiAssistant'), icon: Sparkles, highlight: true },
+    ...(currentRole === 'admin'
+      ? [{ id: 'usuarios', label: 'Usuarios', icon: UserCog }]
+      : []),
   ];
 
   const handleSelect = (id: string) => {

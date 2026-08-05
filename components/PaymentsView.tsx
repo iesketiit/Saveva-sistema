@@ -23,9 +23,11 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useAuth } from '@/context/AuthContext';
 
 export const PaymentsView: React.FC = () => {
   const { payments, addPayment, reservations, language, currentRole } = usePms();
+  const { currentUser } = useAuth();
   const [isCashOpen, setIsCashOpen] = useState(true);
   const [isAddPaymentModalOpen, setIsAddPaymentModalOpen] = useState(false);
   const [selectedPaymentForDocs, setSelectedPaymentForDocs] = useState<PaymentRecord | null>(null);
@@ -56,7 +58,7 @@ export const PaymentsView: React.FC = () => {
       amount,
       method,
       date: new Date().toISOString().split('T')[0],
-      recordedBy: currentRole === 'admin' ? 'Administrador Saveva' : 'Recepción Saveva',
+      recordedBy: currentUser?.name || (currentRole === 'admin' ? 'Administrador Saveva' : 'Recepción Saveva'),
       notes: notes || 'Abono / Pago de reserva',
     });
 

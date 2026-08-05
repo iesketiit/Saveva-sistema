@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
+import { useAuth } from '@/context/AuthContext';
 import { getTranslation } from '@/lib/i18n';
 import {
   Bell,
@@ -16,8 +17,12 @@ import {
   Menu,
   X,
   CheckCircle2,
+  LogOut,
+  KeyRound,
+  ChevronDown,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { ChangePasswordModal } from '@/components/modals/ChangePasswordModal';
 
 interface NavbarProps {
   onOpenMobileMenu?: () => void;
@@ -35,8 +40,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     setLanguage,
     theme,
     setTheme,
-    currentRole,
-    setCurrentRole,
     notifications,
     markNotificationRead,
     markAllNotificationsRead,
@@ -45,7 +48,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     setGlobalQuery,
   } = usePms();
 
+  const { currentUser, logout } = useAuth();
+
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const unreadNotifs = notifications.filter((n) => !n.read);
 
   const toggleLanguage = () => {
@@ -54,10 +61,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const toggleTheme = () => {
     setTheme(theme === 'light' ? 'dark' : 'light');
-  };
-
-  const toggleRole = () => {
-    setCurrentRole(currentRole === 'admin' ? 'recepcion' : 'admin');
   };
 
   return (
@@ -228,29 +231,72 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>{language.toUpperCase()}</span>
           </button>
 
-          {/* Role Badge & Switcher */}
-          <button
-            onClick={toggleRole}
-            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
-              currentRole === 'admin'
-                ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'
-                : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-            }`}
-            title={getTranslation(language, 'switchRole')}
-          >
-            {currentRole === 'admin' ? (
-              <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-            ) : (
-              <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            )}
-            <span>
-              {currentRole === 'admin'
-                ? getTranslation(language, 'roleAdmin')
-                : getTranslation(language, 'roleReception')}
-            </span>
-          </button>
+          {/* User Menu & Session */}
+          <div className="relative">
+            <button
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                currentUser?.role === 'admin'
+                  ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'
+                  : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              {currentUser?.role === 'admin' ? (
+                <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+              ) : (
+                <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              )}
+              <span className="max-w-[110px] truncate">{currentUser?.name || '—'}</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+            </button>
+
+            <AnimatePresence>
+              {showUserMenu && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                  className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden"
+                >
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700">
+                    <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {currentUser?.name}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {currentUser?.role === 'admin'
+                        ? getTranslation(language, 'roleAdmin')
+                        : getTranslation(language, 'roleReception')}
+                      {' · '}@{currentUser?.username}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsChangePasswordOpen(true);
+                      setShowUserMenu(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition text-left"
+                  >
+                    <KeyRound className="w-4 h-4 text-slate-400" />
+                    <span>Cambiar Contraseña</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition text-left"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Cerrar Sesión</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
+
+      <ChangePasswordModal isOpen={isChangePasswordOpen} onClose={() => setIsChangePasswordOpen(false)} />
     </header>
   );
 };
