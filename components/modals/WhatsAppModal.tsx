@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Reservation, Guest } from '@/types/pms';
+import { Reservation, Guest, House } from '@/types/pms';
 import {
   MessageSquare,
   X,
@@ -14,11 +14,27 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
+const HOSTAL_DIRECCION = 'Cl. 48D #68-46, Medellín / Laureles';
+
+const WIFI_INFO: Record<House, string> = {
+  CASA_BLANCA: '📶 Red Wi-Fi: hostalsaveva\n🔑 Clave Wi-Fi: laureles.saveva',
+  CASA_AMARILLA: '📶 Red Wi-Fi: Saveva-ext / Saveva\n🔑 Clave Wi-Fi: saveva2016',
+};
+
+function getWifiText(casa?: House | null): string {
+  if (casa === 'CASA_BLANCA' || casa === 'CASA_AMARILLA') {
+    return WIFI_INFO[casa];
+  }
+  // Sin casa asignada: se muestran ambas redes para que recepción borre la que no aplique.
+  return `Casa Blanca:\n${WIFI_INFO.CASA_BLANCA}\n\nCasa Amarilla:\n${WIFI_INFO.CASA_AMARILLA}`;
+}
+
 interface WhatsAppModalProps {
   isOpen: boolean;
   onClose: () => void;
   guest?: Guest | null;
   reservation?: Reservation | null;
+  casa?: House | null;
 }
 
 export type TemplateType =
@@ -33,7 +49,7 @@ export const TEMPLATES_CONFIG: {
   id: TemplateType;
   title: string;
   icon: string;
-  generateText: (guestName: string, res?: Reservation | null) => string;
+  generateText: (guestName: string, res?: Reservation | null, casa?: House | null) => string;
 }[] = [
   {
     id: 'confirmacion',
@@ -44,21 +60,21 @@ export const TEMPLATES_CONFIG: {
         res?.roomId ? res.roomId.replace('room-', '') : 'Asignada en recepción'
       }\n📅 Check-In: ${res?.checkIn || '14:00 hrs'}\n📅 Check-Out: ${res?.checkOut || '11:00 hrs'}\n💰 Total: $${
         res?.totalAmount ? res.totalAmount.toLocaleString('es-CL') : '0'
-      } CLP (Saldo pendiente: $${res?.pendingAmount ? res.pendingAmount.toLocaleString('es-CL') : '0'} CLP)\n\n¡Te esperamos con el mejor servicio en San Pedro de Atacama!`,
+      } (Saldo pendiente: $${res?.pendingAmount ? res.pendingAmount.toLocaleString('es-CL') : '0'})\n\n¡Te esperamos con el mejor servicio en Hostal Saveva!`,
   },
   {
     id: 'bienvenida',
     title: '2. Bienvenida',
-    icon: '🌵',
+    icon: '🏡',
     generateText: (guestName) =>
-      `¡Bienvenido/a a San Pedro de Atacama y a Hostal Saveva, ${guestName}! 🌵✨\n\nEstamos muy alegres de tenerte con nosotros. Todo el equipo de recepción queda a tu entera disposición para recomendarte tours, mapas, restaurantes y actividades en la zona.\n\n¡Que tengas una estadía maravillosa e inolvidable!`,
+      `¡Bienvenido/a a Hostal Saveva, ${guestName}! 🏡✨\n\nEstamos muy alegres de tenerte con nosotros. Todo el equipo de recepción queda a tu entera disposición para recomendarte planes, mapas, restaurantes y actividades en la zona.\n\n¡Que tengas una estadía maravillosa e inolvidable!`,
   },
   {
     id: 'wifi',
     title: '3. Información del WiFi',
     icon: '📶',
-    generateText: (guestName) =>
-      `Hola ${guestName} 📶 Aquí tienes los datos de conectividad y horarios de Hostal Saveva:\n\n📶 Red Wi-Fi: Hostal_Saveva_Guest\n🔑 Clave Wi-Fi: SavevaAtacama2026\n⏰ Horario Desayuno: 07:30 a 10:00 hrs\n🧹 Servicio de Limpieza: Previa solicitud en recepción hasta las 12:00 hrs.\n\nCualquier consulta nos escribes por aquí.`,
+    generateText: (guestName, res, casa) =>
+      `Hola ${guestName} 📶 Aquí tienes los datos de conectividad de Hostal Saveva:\n\n${getWifiText(casa)}\n\nCualquier consulta nos escribes por aquí.`,
   },
   {
     id: 'checkin',
@@ -67,7 +83,7 @@ export const TEMPLATES_CONFIG: {
     generateText: (guestName, res) =>
       `Hola ${guestName} ✨ Te recordamos que tu fecha de llegada (Check-In) en Hostal Saveva es el día ${
         res?.checkIn || 'hoy'
-      } a partir de las 14:00 hrs.\n\n📍 Ubicación: Hostal Saveva, San Pedro de Atacama.\n🔑 Si tu llegada está prevista para después de las 20:00 hrs, por favor respóndenos a este mensaje para dejar coordinada tu recepción nocturna.`,
+      } a partir de las 14:00 hrs.\n\n📍 Ubicación: Hostal Saveva, ${HOSTAL_DIRECCION}.\n🔑 Si tu llegada está prevista para después de las 20:00 hrs, por favor respóndenos a este mensaje para dejar coordinada tu recepción nocturna.`,
   },
   {
     id: 'checkout',
@@ -83,7 +99,7 @@ export const TEMPLATES_CONFIG: {
     title: '6. Agradecimiento',
     icon: '⭐',
     generateText: (guestName) =>
-      `¡Muchas gracias por haberte hospedado con nosotros en Hostal Saveva, ${guestName}! 😊\n\nEsperamos de corazón que hayas disfrutado tu viaje por el Desierto de Atacama. Si tuviste una grata experiencia, te agradeceríamos enormemente dejarnos un breve comentario en Google / Booking.\n\n¡Te deseamos un excelente y seguro viaje de retorno!`,
+      `¡Muchas gracias por haberte hospedado con nosotros en Hostal Saveva, ${guestName}! 😊\n\nEsperamos de corazón que hayas disfrutado tu paso por Medellín. Si tuviste una grata experiencia, te agradeceríamos enormemente dejarnos un breve comentario en Google / Booking.\n\n¡Te deseamos un excelente y seguro viaje de retorno!`,
   },
 ];
 
@@ -92,6 +108,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
   onClose,
   guest,
   reservation,
+  casa,
 }) => {
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType>('confirmacion');
   const [customText, setCustomText] = useState<string | null>(null);
@@ -104,7 +121,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({
   const guestPhone = guest?.phone || reservation?.guestPhone || '';
 
   const activeTemplate = TEMPLATES_CONFIG.find((t) => t.id === selectedTemplate) || TEMPLATES_CONFIG[0];
-  const defaultText = activeTemplate.generateText(guestName, reservation);
+  const defaultText = activeTemplate.generateText(guestName, reservation, casa);
   const textToDisplay = customText !== null ? customText : defaultText;
 
   if (!isOpen) return null;
