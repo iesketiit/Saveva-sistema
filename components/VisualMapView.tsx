@@ -163,9 +163,16 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                   </span>
                   <span className="text-xs text-slate-500 block">{room.type}</span>
                 </div>
-                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${style.badge}`}>
-                  {style.label}
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${style.badge}`}>
+                    {style.label}
+                  </span>
+                  {!room.bookable && (
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-500 text-white">
+                      Uso Interno
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Guest & Detail Info */}
@@ -185,6 +192,10 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                         Debe ${activeRes.pendingAmount.toLocaleString('es-CL')}
                       </span>
                     )}
+                  </div>
+                ) : !room.bookable ? (
+                  <div className="text-xs text-slate-500 italic">
+                    No disponible para reservas — uso interno.
                   </div>
                 ) : (
                   <div className="text-xs text-slate-500 italic">
@@ -233,7 +244,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            {getTranslation(language, 'allHouses')} (22)
+            {getTranslation(language, 'allHouses')} ({rooms.length})
           </button>
           <button
             onClick={() => setSelectedHouse('CASA_BLANCA')}
@@ -243,7 +254,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Casa Blanca (9)
+            Casa Blanca ({rooms.filter((r) => r.casa === 'CASA_BLANCA').length})
           </button>
           <button
             onClick={() => setSelectedHouse('CASA_AMARILLA')}
@@ -253,7 +264,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Casa Amarilla (13)
+            Casa Amarilla ({rooms.filter((r) => r.casa === 'CASA_AMARILLA').length})
           </button>
         </div>
       </div>
@@ -353,6 +364,13 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                   </div>
                 </div>
 
+                {/* Internal-use banner (Habitación 6) */}
+                {!selectedRoom.bookable && (
+                  <div className="p-4 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs text-slate-600 dark:text-slate-300">
+                    Esta habitación es de uso interno y no está disponible para reservas de huéspedes.
+                  </div>
+                )}
+
                 {/* Active Guest Banner if occupied */}
                 {selectedRoomActiveRes ? (
                   <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl space-y-2">
@@ -370,11 +388,11 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                       <p>Total: ${selectedRoomActiveRes.totalAmount.toLocaleString('es-CL')} | Pendiente: ${selectedRoomActiveRes.pendingAmount.toLocaleString('es-CL')}</p>
                     </div>
                   </div>
-                ) : (
+                ) : selectedRoom.bookable ? (
                   <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs text-emerald-800 dark:text-emerald-200">
                     Habitación libre. Lista para recibir una nueva reserva.
                   </div>
-                )}
+                ) : null}
 
                 {/* Action Buttons Grid */}
                 <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -424,7 +442,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                     )}
 
                     {/* Create New Booking for this room */}
-                    {!selectedRoomActiveRes && (
+                    {!selectedRoomActiveRes && selectedRoom.bookable && (
                       <button
                         onClick={() => {
                           if (onOpenNewBookingWithRoom) onOpenNewBookingWithRoom(selectedRoom.id);

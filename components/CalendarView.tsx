@@ -245,10 +245,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           <div
                             key={day}
                             onClick={() => {
-                              if (onOpenNewBookingWithDate) onOpenNewBookingWithDate(room.id, dateStr);
+                              if (onOpenNewBookingWithDate && room.bookable) onOpenNewBookingWithDate(room.id, dateStr);
                             }}
-                            className="border-r border-slate-100 dark:border-slate-800/60 h-full hover:bg-amber-500/10 cursor-pointer transition group relative"
-                            title={`Hab. ${room.number} - ${dateStr}. Click para reservar`}
+                            className={`border-r border-slate-100 dark:border-slate-800/60 h-full transition group relative ${
+                              room.bookable ? 'hover:bg-amber-500/10 cursor-pointer' : 'cursor-not-allowed opacity-60'
+                            }`}
+                            title={
+                              room.bookable
+                                ? `Hab. ${room.number} - ${dateStr}. Click para reservar`
+                                : `Hab. ${room.number} - Uso interno, no reservable`
+                            }
                           />
                         );
                       })}

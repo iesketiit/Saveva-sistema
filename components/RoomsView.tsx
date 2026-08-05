@@ -55,8 +55,11 @@ export const RoomsView: React.FC = () => {
       pricePerNight: newPrice,
       status: 'disponible',
       notes: newNotes,
-      photoUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
       features: ['Wi-Fi', 'Baño Privado', 'Agua Caliente'],
+      bookable: true,
+      // Las habitaciones agregadas manualmente nunca son "fijas": el inventario
+      // fijo del hostal (1–18, 20–23) se precarga en lib/pms-initial-data.ts.
+      fixed: false,
     });
 
     setIsAddingModalOpen(false);
@@ -129,7 +132,7 @@ export const RoomsView: React.FC = () => {
                 : 'text-slate-500'
             }`}
           >
-            Casa Blanca (9)
+            Casa Blanca ({rooms.filter((r) => r.casa === 'CASA_BLANCA').length})
           </button>
           <button
             onClick={() => setHouseFilter('CASA_AMARILLA')}
@@ -139,7 +142,7 @@ export const RoomsView: React.FC = () => {
                 : 'text-slate-500'
             }`}
           >
-            Casa Amarilla (13)
+            Casa Amarilla ({rooms.filter((r) => r.casa === 'CASA_AMARILLA').length})
           </button>
         </div>
       </div>
@@ -159,15 +162,22 @@ export const RoomsView: React.FC = () => {
                   </span>
                   <span className="text-xs text-slate-500 block">{room.type}</span>
                 </div>
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
-                    room.casa === 'CASA_BLANCA'
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
-                      : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200'
-                  }`}
-                >
-                  {room.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
+                      room.casa === 'CASA_BLANCA'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                        : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200'
+                    }`}
+                  >
+                    {room.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}
+                  </span>
+                  {!room.bookable && (
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      Uso Interno
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="my-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
@@ -205,13 +215,23 @@ export const RoomsView: React.FC = () => {
                   <Edit className="w-3.5 h-3.5" />
                   <span>Editar</span>
                 </button>
-                <button
-                  onClick={() => setRoomToDelete(room)}
-                  className="p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-xl transition text-xs flex items-center gap-1 font-semibold"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Eliminar</span>
-                </button>
+                {room.fixed ? (
+                  <span
+                    title="Habitación fija de la distribución real del hostal: no puede eliminarse"
+                    className="p-2 text-slate-300 dark:text-slate-700 rounded-xl text-xs flex items-center gap-1 font-semibold cursor-not-allowed"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar</span>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => setRoomToDelete(room)}
+                    className="p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-xl transition text-xs flex items-center gap-1 font-semibold"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -250,12 +270,18 @@ export const RoomsView: React.FC = () => {
 
                 <div>
                   <label className="font-semibold block mb-1">Capacidad (Personas)</label>
-                  <input
-                    type="number"
-                    value={editingRoom.capacity}
-                    onChange={(e) => setEditingRoom({ ...editingRoom, capacity: Number(e.target.value) })}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
-                  />
+                  {editingRoom.fixed ? (
+                    <div className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-sm font-bold text-slate-500 dark:text-slate-400">
+                      {editingRoom.capacity} persona(s) — información física fija, no editable
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      value={editingRoom.capacity}
+                      onChange={(e) => setEditingRoom({ ...editingRoom, capacity: Number(e.target.value) })}
+                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold"
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -340,13 +366,13 @@ export const RoomsView: React.FC = () => {
                     onChange={(e) => setNewType(e.target.value as RoomType)}
                     className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
                   >
+                    <option value="Sencilla">Sencilla</option>
                     <option value="Matrimonial">Matrimonial</option>
-                    <option value="Doble Twin">Doble Twin</option>
-                    <option value="Familiar">Familiar</option>
-                    <option value="Individual Standard">Individual Standard</option>
-                    <option value="Apartaestudio con Cocina">Apartaestudio con Cocina</option>
-                    <option value="Apartaestudio Deluxe">Apartaestudio Deluxe</option>
-                    <option value="Suite Saveva">Suite Saveva</option>
+                    <option value="Camarote">Camarote</option>
+                    <option value="Sencilla + Sofá Cama">Sencilla + Sofá Cama</option>
+                    <option value="Semi Matrimonial + Sofá Cama">Semi Matrimonial + Sofá Cama</option>
+                    <option value="Matrimonial + Sofá">Matrimonial + Sofá</option>
+                    <option value="Apartaestudio">Apartaestudio</option>
                   </select>
                 </div>
 
