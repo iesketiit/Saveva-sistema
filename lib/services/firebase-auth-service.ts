@@ -85,9 +85,21 @@ export class FirebaseAuthService implements AuthService {
       signedIn = true;
       const profile = await fetchProfile(credential.user.uid);
 
-      if (!profile || !profile.active) {
+      if (!profile) {
         await signOut(auth);
-        return { success: false, message: GENERIC_LOGIN_ERROR };
+        // TEMPORAL — modo diagnóstico: dice justo qué pasó en vez del
+        // mensaje genérico. Quitar el "(debug: ...)" apenas quede resuelto.
+        return {
+          success: false,
+          message: `${GENERIC_LOGIN_ERROR} (debug: se autenticó bien pero no existe el documento users/${credential.user.uid} en Firestore)`,
+        };
+      }
+      if (!profile.active) {
+        await signOut(auth);
+        return {
+          success: false,
+          message: `${GENERIC_LOGIN_ERROR} (debug: el perfil existe pero active=false)`,
+        };
       }
 
       return { success: true, user: toPublicUser(credential.user.uid, profile) };
@@ -101,9 +113,16 @@ export class FirebaseAuthService implements AuthService {
         console.error('FirebaseAuthService.login: falló tras autenticar, cerrando sesión parcial:', err);
         await signOut(auth).catch(() => {});
       }
-      // No distinguir "usuario no existe" de "contraseña incorrecta":
-      // mismo mensaje genérico que la implementación local.
-      return { success: false, message: GENERIC_LOGIN_ERROR };
+      const rawMessage = err instanceof Error ? err.message : String(err);
+      const code = (err as { code?: string })?.code;
+      // TEMPORAL — modo diagnóstico: se agrega el error real entre
+      // paréntesis para poder ver la causa desde el celular sin consola de
+      // desarrollador. Quitar el "(debug: ...)" apenas quede resuelto —
+      // dejarlo en producción filtra detalles internos innecesarios.
+      return {
+        success: false,
+        message: `${GENERIC_LOGIN_ERROR} (debug: ${code ? `[${code}] ` : ''}${rawMessage})`,
+      };
     }
   }
 
