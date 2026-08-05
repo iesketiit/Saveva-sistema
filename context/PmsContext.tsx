@@ -113,9 +113,18 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [globalQuery, setGlobalQuery] = useState<string>('');
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Load saved state on mount to prevent SSR/client hydration mismatch.
-  // Toda la carga pasa por dataService (lib/services) — nunca localStorage directo.
+  // Load saved state once hay sesión autenticada (prerequisito para poder
+  // leer Firestore bajo las reglas de seguridad — ver firestore.rules).
+  // Toda la carga pasa por dataService (lib/services) — nunca localStorage
+  // ni Firestore directo desde aquí.
   useEffect(() => {
+    if (!currentUser) {
+      // Sesión cerrada: evita que el efecto de guardado escriba con datos
+      // obsoletos si se inicia sesión de nuevo antes de que termine de
+      // recargar desde Firestore.
+      setIsLoaded(false);
+      return;
+    }
     let cancelled = false;
 
     const timer = setTimeout(async () => {
@@ -146,11 +155,12 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [currentUser]);
 
-  // Save changes via dataService only after initial load completes.
+  // Save changes via dataService only after initial load completes y con
+  // sesión activa (sin usuario, no hay a dónde guardar de forma segura).
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || !currentUser) return;
     dataService.saveJSON('saveva_rooms', rooms);
     dataService.saveJSON('saveva_guests', guests);
     dataService.saveJSON('saveva_reservations', reservations);
