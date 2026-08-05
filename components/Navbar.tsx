@@ -19,6 +19,7 @@ import {
   LogOut,
   KeyRound,
   ChevronDown,
+  HelpCircle,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChangePasswordModal } from '@/components/modals/ChangePasswordModal';
@@ -27,12 +28,14 @@ interface NavbarProps {
   onOpenMobileMenu?: () => void;
   onOpenAiAssistant?: () => void;
   onOpenGlobalSearch?: () => void;
+  onOpenTour?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenMobileMenu,
   onOpenAiAssistant,
   onOpenGlobalSearch,
+  onOpenTour,
 }) => {
   const {
     language,
@@ -271,6 +274,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <KeyRound className="w-4 h-4 text-slate-400" />
                     <span>Cambiar Contraseña</span>
                   </button>
+                  {onOpenTour && (
+                    <button
+                      onClick={() => {
+                        onOpenTour();
+                        setShowUserMenu(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition text-left"
+                    >
+                      <HelpCircle className="w-4 h-4 text-slate-400" />
+                      <span>Ver Tutorial</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setShowUserMenu(false);
