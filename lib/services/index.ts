@@ -1,26 +1,26 @@
 import { PmsDataService } from './types';
 import { LocalStorageDataService } from './local-storage-service';
+import { FirestoreDataService } from './firestore-data-service';
 import { AuthService } from './auth-types';
 import { LocalAuthService } from './local-auth-service';
+import { FirebaseAuthService } from './firebase-auth-service';
 
 /**
- * Instancia activa del servicio de datos para toda la app.
- *
- * Hoy: LocalStorageDataService (localStorage del navegador).
- * Fase 3: se reemplaza por una FirebaseDataService que implemente la misma
- * interfaz PmsDataService — el resto de la app (PmsContext, componentes)
- * no necesita cambiar ni una línea.
+ * Fase 3: la app ahora corre sobre Firebase (Auth + Firestore) por defecto.
+ * Las implementaciones locales (LocalStorageDataService, LocalAuthService)
+ * se conservan en el repo por si necesitas volver a modo 100% local para
+ * probar algo sin tocar datos reales — para eso, define
+ * NEXT_PUBLIC_USE_LOCAL_BACKEND=true en tu entorno.
  */
-export const dataService: PmsDataService = new LocalStorageDataService();
+const useLocalBackend = process.env.NEXT_PUBLIC_USE_LOCAL_BACKEND === 'true';
 
-/**
- * Instancia activa del servicio de autenticación.
- *
- * Hoy: LocalAuthService (localStorage + hashing SHA-256 en el navegador).
- * Fase 3: se reemplaza por una FirebaseAuthService — AuthContext y los
- * componentes de login/usuarios no necesitan cambiar.
- */
-export const authService: AuthService = new LocalAuthService();
+export const dataService: PmsDataService = useLocalBackend
+  ? new LocalStorageDataService()
+  : new FirestoreDataService();
+
+export const authService: AuthService = useLocalBackend
+  ? new LocalAuthService()
+  : new FirebaseAuthService();
 
 export type { PmsDataService };
 export type { AuthService, NewUserInput } from './auth-types';
