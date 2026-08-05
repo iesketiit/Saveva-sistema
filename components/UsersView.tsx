@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { usePms } from '@/context/PmsContext';
 import { authService } from '@/lib/services';
 import { PublicUser } from '@/types/auth';
 import { UserRole } from '@/types/pms';
@@ -15,17 +16,23 @@ import {
   Ban,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export const UsersView: React.FC = () => {
   const { currentUser } = useAuth();
+  const { resetSystemData } = usePms();
   const [users, setUsers] = useState<PublicUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<PublicUser | null>(null);
   const [toggleTarget, setToggleTarget] = useState<PublicUser | null>(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resetDone, setResetDone] = useState(false);
 
   const [formError, setFormError] = useState('');
   const [formNotice, setFormNotice] = useState('');
@@ -140,6 +147,101 @@ export const UsersView: React.FC = () => {
           ))}
         </div>
       )}
+
+      {/* Zona de Peligro: Reiniciar Sistema */}
+      <div className="bg-red-50 dark:bg-red-950/30 p-5 rounded-3xl border border-red-200 dark:border-red-900/50">
+        <div className="flex items-center gap-2 mb-2">
+          <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
+          <h2 className="font-bold text-sm text-red-800 dark:text-red-300">Zona de Peligro</h2>
+        </div>
+        <p className="text-xs text-red-700 dark:text-red-400 mb-3">
+          Reinicia el sistema a un estado limpio: elimina todos los huéspedes, reservas, pagos y
+          tareas de limpieza, y deja todas las habitaciones fijas disponibles y sin precio (salvo
+          la habitación 6, de uso interno). Esta acción no se puede deshacer.
+        </p>
+        <button
+          onClick={() => {
+            setResetConfirmText('');
+            setResetDone(false);
+            setShowResetConfirm(true);
+          }}
+          className="py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-xl transition flex items-center gap-2"
+        >
+          <RotateCcw className="w-4 h-4" />
+          <span>Reiniciar Sistema (dejar todo desocupado)</span>
+        </button>
+      </div>
+
+      {/* Modal: Confirmar Reinicio del Sistema */}
+      <AnimatePresence>
+        {showResetConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 space-y-4"
+            >
+              {resetDone ? (
+                <>
+                  <div className="flex items-center gap-2 text-emerald-600">
+                    <CheckCircle2 className="w-5 h-5" />
+                    <h3 className="font-bold text-sm">Sistema reiniciado</h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Todas las habitaciones quedaron disponibles y sin precio. Se eliminaron
+                    huéspedes, reservas, pagos y tareas de limpieza.
+                  </p>
+                  <button
+                    onClick={() => setShowResetConfirm(false)}
+                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition"
+                  >
+                    Listo
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 text-red-600">
+                    <AlertTriangle className="w-5 h-5" />
+                    <h3 className="font-bold text-sm">¿Reiniciar el sistema?</h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Esto eliminará permanentemente todos los huéspedes, reservas, pagos y tareas de
+                    limpieza, y dejará las habitaciones disponibles y sin precio. No se puede
+                    deshacer. Escribe <span className="font-mono font-bold">REINICIAR</span> para
+                    confirmar.
+                  </p>
+                  <input
+                    type="text"
+                    value={resetConfirmText}
+                    onChange={(e) => setResetConfirmText(e.target.value)}
+                    placeholder="REINICIAR"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono"
+                  />
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      disabled={resetConfirmText.trim().toUpperCase() !== 'REINICIAR'}
+                      onClick={() => {
+                        resetSystemData();
+                        setResetDone(true);
+                      }}
+                      className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition"
+                    >
+                      Sí, reiniciar
+                    </button>
+                    <button
+                      onClick={() => setShowResetConfirm(false)}
+                      className="py-2.5 px-4 bg-slate-200 dark:bg-slate-800 rounded-xl font-semibold text-sm"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Modal: Create User */}
       <CreateUserModal
