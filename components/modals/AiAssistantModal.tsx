@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
+import { getTodayStr } from '@/lib/date-utils';
 import { Sparkles, Send, Bot, User, RefreshCw, X, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -61,7 +62,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
     setIsLoading(true);
 
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getTodayStr();
       const systemContext = {
         roomsCount: rooms.length,
         availableRooms: rooms.filter((r) => r.status === 'disponible').length,

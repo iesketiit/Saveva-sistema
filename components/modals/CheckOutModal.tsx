@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
+import { getTodayStr } from '@/lib/date-utils';
 import { X, Clock, CheckCircle2, AlertTriangle, DollarSign } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -31,7 +32,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
         type: 'ingreso',
         amount: res.pendingAmount,
         method: 'Efectivo',
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayStr(),
         recordedBy: 'Recepción Saveva',
         notes: `Cobro final en Check-Out (${res.code})`,
       });
@@ -74,7 +75,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
             <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl space-y-2">
               <div className="flex items-center gap-2 text-rose-800 dark:text-rose-200 font-bold">
                 <AlertTriangle className="w-5 h-5 shrink-0 text-rose-600" />
-                <span>¡Atención! El huésped tiene un saldo pendiente de ${res.pendingAmount.toLocaleString('es-CL')}</span>
+                <span>¡Atención! El huésped tiene un saldo pendiente de ${res.pendingAmount.toLocaleString('es-CO')}</span>
               </div>
               <label className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white cursor-pointer pt-1">
                 <input
@@ -83,7 +84,7 @@ export const CheckOutModal: React.FC<CheckOutModalProps> = ({
                   onChange={(e) => setPayPendingNow(e.target.checked)}
                   className="rounded text-blue-600 focus:ring-blue-500"
                 />
-                <span>Cobrar el saldo pendiente completo (${res.pendingAmount.toLocaleString('es-CL')})</span>
+                <span>Cobrar el saldo pendiente completo (${res.pendingAmount.toLocaleString('es-CO')})</span>
               </label>
             </div>
           ) : (

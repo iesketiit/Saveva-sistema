@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
+import { getTodayStr } from '@/lib/date-utils';
 import { X, CheckCircle2, User, DollarSign, BedDouble, AlertCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -25,6 +26,11 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
   const res = reservations.find((r) => r.id === reservationId);
   if (!res) return null;
 
+  // Aviso (no bloqueante) si la fecha de entrada de la reserva todavía no
+  // ha llegado — antes no había ninguna señal de esto y era fácil hacer
+  // check-in "adelantado" sin darse cuenta.
+  const isEarlyCheckIn = res.checkIn > getTodayStr();
+
   const handleConfirmCheckIn = () => {
     if (payPendingNow && paymentAmount > 0) {
       addPayment({
@@ -32,7 +38,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
         type: 'ingreso',
         amount: paymentAmount,
         method: 'Efectivo',
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayStr(),
         recordedBy: 'Recepción Saveva',
         notes: `Pago al realizar Check-In (${res.code})`,
       });
@@ -73,18 +79,28 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
             </p>
           </div>
 
+          {isEarlyCheckIn && (
+            <div className="p-3 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-xl flex items-start gap-2 text-amber-800 dark:text-amber-200">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Esta reserva tiene entrada programada para el <strong>{res.checkIn}</strong>, que aún no ha llegado.
+                Puedes continuar si es un check-in anticipado autorizado.
+              </span>
+            </div>
+          )}
+
           <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-1">
             <div className="flex justify-between">
               <span className="text-slate-400">Total Reserva:</span>
-              <span className="font-bold">${res.totalAmount.toLocaleString('es-CL')}</span>
+              <span className="font-bold">${res.totalAmount.toLocaleString('es-CO')}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Pagado previo:</span>
-              <span className="font-bold text-emerald-600">${res.paidAmount.toLocaleString('es-CL')}</span>
+              <span className="font-bold text-emerald-600">${res.paidAmount.toLocaleString('es-CO')}</span>
             </div>
             <div className="flex justify-between text-sm font-black text-rose-600">
               <span>Saldo Pendiente:</span>
-              <span>${res.pendingAmount.toLocaleString('es-CL')}</span>
+              <span>${res.pendingAmount.toLocaleString('es-CO')}</span>
             </div>
           </div>
 

@@ -5,6 +5,7 @@ import { usePms } from '@/context/PmsContext';
 import { BookingChannel, PaymentMethod } from '@/types/pms';
 import { StorageService } from '@/lib/storage-service';
 import { getAvailableCapacity, isExclusiveRoomType } from '@/lib/room-availability';
+import { getTodayStr, addDaysToDateStr } from '@/lib/date-utils';
 import { X, Calendar, User, BedDouble, DollarSign, Plus, AlertCircle, CheckCircle2, Paperclip } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -23,16 +24,14 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
 }) => {
   const { rooms, guests, reservations, addReservation, addGuest, addPayment, language } = usePms();
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const tomorrowStr = new Date(Date.parse(todayStr) + 86400000).toISOString().split('T')[0];
+  const todayStr = getTodayStr();
+  const tomorrowStr = addDaysToDateStr(todayStr, 1);
 
   const [roomId, setRoomId] = useState(preselectedRoomId || rooms[0]?.id || 'room-1');
   const [guestId, setGuestId] = useState(guests[0]?.id || 'guest-1');
   const [checkIn, setCheckIn] = useState(preselectedDateStr || todayStr);
   const [checkOut, setCheckOut] = useState(
-    preselectedDateStr
-      ? new Date(Date.parse(preselectedDateStr) + 86400000).toISOString().split('T')[0]
-      : tomorrowStr
+    preselectedDateStr ? addDaysToDateStr(preselectedDateStr, 1) : tomorrowStr
   );
   const [guestsCount, setGuestsCount] = useState(2);
   const [channel, setChannel] = useState<BookingChannel>('Directo');
@@ -63,7 +62,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     setPrevPreselectedDate(preselectedDateStr);
     if (preselectedDateStr) {
       setCheckIn(preselectedDateStr);
-      setCheckOut(new Date(Date.parse(preselectedDateStr) + 86400000).toISOString().split('T')[0]);
+      setCheckOut(addDaysToDateStr(preselectedDateStr, 1));
     }
   }
 
@@ -165,7 +164,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
           type: 'ingreso',
           amount: initialPayment,
           method: paymentMethod,
-          date: new Date().toISOString().split('T')[0],
+          date: getTodayStr(),
           recordedBy: 'Recepción Saveva',
           notes: 'Abono inicial de reserva',
         });
