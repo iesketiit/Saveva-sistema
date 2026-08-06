@@ -24,6 +24,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { FileManager } from '@/components/FileManager';
+import { EditReservationModal } from '@/components/modals/EditReservationModal';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface ReservationsViewProps {
@@ -46,6 +47,7 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
   const [channelFilter, setChannelFilter] = useState<'ALL' | BookingChannel>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ReservationStatus>('ALL');
   const [resToDelete, setResToDelete] = useState<Reservation | null>(null);
+  const [resToEdit, setResToEdit] = useState<Reservation | null>(null);
   const [resForDocs, setResForDocs] = useState<Reservation | null>(null);
 
   const filteredReservations = reservations.filter((r) => {
@@ -208,11 +210,11 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                   {/* Financial Amounts */}
                   <td className="p-4">
                     <div className="font-bold text-slate-900 dark:text-white">
-                      ${res.totalAmount.toLocaleString('es-CL')}
+                      ${res.totalAmount.toLocaleString('es-CO')}
                     </div>
                     {res.pendingAmount > 0 ? (
                       <span className="text-[10px] font-bold text-rose-600 block">
-                        Debe: ${res.pendingAmount.toLocaleString('es-CL')}
+                        Debe: ${res.pendingAmount.toLocaleString('es-CO')}
                       </span>
                     ) : (
                       <span className="text-[10px] font-bold text-emerald-600 block">Pagado 100%</span>
@@ -263,6 +265,15 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                         title="Adjuntar Contrato / Documentos PDF"
                       >
                         <FolderOpen className="w-4 h-4" />
+                      </button>
+
+                      {/* Edit */}
+                      <button
+                        onClick={() => setResToEdit(res)}
+                        className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+                        title="Editar Reserva"
+                      >
+                        <Edit className="w-4 h-4" />
                       </button>
 
                       {/* Delete */}
@@ -360,6 +371,8 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
           </div>
         )}
       </AnimatePresence>
+
+      {resToEdit && <EditReservationModal reservation={resToEdit} onClose={() => setResToEdit(null)} />}
     </div>
   );
 };

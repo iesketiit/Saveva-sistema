@@ -7,6 +7,7 @@ import { getTranslation } from '@/lib/i18n';
 import { exportGuestsPDF, exportGuestsExcel } from '@/lib/export-utils';
 import { FileManager } from '@/components/FileManager';
 import { WhatsAppModal } from '@/components/modals/WhatsAppModal';
+import { NewGuestModal } from '@/components/modals/NewGuestModal';
 import {
   Users,
   Search,
@@ -23,6 +24,8 @@ import {
   History,
   MessageSquare,
   FolderOpen,
+  Trash2,
+  Edit,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -31,11 +34,24 @@ interface GuestsViewProps {
 }
 
 export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) => {
-  const { guests, reservations, rooms, language } = usePms();
+  const { guests, reservations, rooms, deleteGuest, language } = usePms();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
   const [whatsAppGuest, setWhatsAppGuest] = useState<Guest | null>(null);
   const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [guestToEdit, setGuestToEdit] = useState<Guest | null>(null);
+
+  const handleDeleteGuest = (guest: Guest) => {
+    if (!confirm(`¿Eliminar a ${guest.name} ${guest.surname} de forma permanente?`)) return;
+    const result = deleteGuest(guest.id);
+    if (!result.success) {
+      setDeleteError(result.message || 'No se pudo eliminar el huésped.');
+      return;
+    }
+    setDeleteError('');
+    setSelectedGuest(null);
+  };
 
   const filteredGuests = guests.filter((g) => {
     const term = searchTerm.toLowerCase();
@@ -214,6 +230,22 @@ export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) =
                   </button>
 
                   <button
+                    onClick={() => setGuestToEdit(selectedGuest)}
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Edit className="w-4 h-4" />
+                    <span>Editar</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleDeleteGuest(selectedGuest)}
+                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Eliminar</span>
+                  </button>
+
+                  <button
                     onClick={() => setSelectedGuest(null)}
                     className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white"
                   >
@@ -221,6 +253,12 @@ export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) =
                   </button>
                 </div>
               </div>
+
+              {deleteError && (
+                <div className="mx-6 mt-4 p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold">
+                  {deleteError}
+                </div>
+              )}
 
               {/* Body */}
               <div className="p-6 overflow-y-auto space-y-6 text-xs">
@@ -286,7 +324,7 @@ export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) =
                             </div>
                             <div className="text-right">
                               <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
-                                ${res.totalAmount.toLocaleString('es-CL')}
+                                ${res.totalAmount.toLocaleString('es-CO')}
                               </span>
                               <span className="text-[10px] uppercase font-bold text-slate-400">
                                 {res.status}
@@ -320,6 +358,12 @@ export const GuestsView: React.FC<GuestsViewProps> = ({ onOpenNewGuestModal }) =
               )?.casa
             : null
         }
+      />
+
+      <NewGuestModal
+        isOpen={!!guestToEdit}
+        onClose={() => setGuestToEdit(null)}
+        guestToEdit={guestToEdit}
       />
     </div>
   );

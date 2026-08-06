@@ -36,7 +36,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
   onOpenWhatsApp,
   onOpenNewBookingWithRoom,
 }) => {
-  const { rooms, reservations, updateRoomStatus, updateCleaningStatus, cleaningTasks, language } = usePms();
+  const { rooms, reservations, updateRoomStatus, updateRoom, updateCleaningStatus, cleaningTasks, language } = usePms();
   const [selectedHouse, setSelectedHouse] = useState<'ALL' | House>('ALL');
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
 
@@ -140,7 +140,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
     <div className="space-y-4">
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
         <h2 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-          <Building2 className="w-5 h-5 text-amber-500" />
+          <Building2 className={`w-5 h-5 ${houseName === 'CASA BLANCA' ? 'text-blue-500' : 'text-yellow-500'}`} />
           <span>{houseName}</span>
           <span className="text-xs font-normal text-slate-500">({roomList.length} habitaciones)</span>
         </h2>
@@ -150,10 +150,14 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
         {roomList.map((room) => {
           const style = getStatusStyle(room.status);
 
-          // Find current active reservation for this room
-          const activeRes = reservations.find(
+          // Reservas activas en esta habitación ahora mismo (puede haber más
+          // de una en habitaciones compartidas).
+          const activeReservations = reservations.filter(
             (r) => r.roomId === room.id && (r.status === 'ocupada' || r.status === 'confirmada')
           );
+          const activeRes = activeReservations[0];
+          const occupiedGuests = activeReservations.reduce((sum, r) => sum + r.guestsCount, 0);
+          const freeSpots = Math.max(0, room.capacity - occupiedGuests);
 
           return (
             <motion.div
@@ -187,17 +191,24 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
               <div className="my-3">
                 {activeRes ? (
                   <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900 dark:text-white truncate">
-                      <User className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <span className="truncate">{activeRes.guestName}</span>
-                    </div>
+                    {activeReservations.map((r) => (
+                      <div key={r.id} className="flex items-center gap-1.5 font-bold text-xs text-slate-900 dark:text-white truncate">
+                        <User className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="truncate">{r.guestName}</span>
+                        {r.pendingAmount > 0 && (
+                          <span className="text-[9px] font-bold text-rose-600 bg-rose-100 dark:bg-rose-950 px-1 py-0.5 rounded shrink-0">
+                            Debe ${r.pendingAmount.toLocaleString('es-CO')}
+                          </span>
+                        )}
+                      </div>
+                    ))}
                     <div className="flex items-center gap-2 text-[11px] text-slate-500">
                       <span>In: {activeRes.checkIn.slice(5)}</span>
                       <span>Out: {activeRes.checkOut.slice(5)}</span>
                     </div>
-                    {activeRes.pendingAmount > 0 && (
-                      <span className="inline-block text-[10px] font-bold text-rose-600 bg-rose-100 dark:bg-rose-950 px-1.5 py-0.5 rounded">
-                        Debe ${activeRes.pendingAmount.toLocaleString('es-CL')}
+                    {freeSpots > 0 && (
+                      <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 px-1.5 py-0.5 rounded">
+                        {freeSpots} cupo(s) libres aún
                       </span>
                     )}
                   </div>
@@ -209,7 +220,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                   <div className="text-xs text-slate-500 italic">
                     Capacidad: {room.capacity} pers. •{' '}
                     {room.pricePerNight != null
-                      ? `$${room.pricePerNight.toLocaleString('es-CL')}/noche`
+                      ? `$${room.pricePerNight.toLocaleString('es-CO')}/persona/noche`
                       : 'precio sin configurar'}
                   </div>
                 )}
@@ -217,7 +228,14 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
 
               {/* Bottom bar */}
               <div className="pt-2 border-t border-slate-200/50 dark:border-slate-700/50 flex items-center justify-between text-[11px] text-slate-500">
-                <span>{room.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}</span>
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      room.casa === 'CASA_BLANCA' ? 'bg-blue-500' : 'bg-yellow-500'
+                    }`}
+                  />
+                  {room.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}
+                </span>
                 <span className="font-semibold hover:underline">Ver ficha →</span>
               </div>
             </motion.div>
@@ -259,22 +277,24 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
           </button>
           <button
             onClick={() => setSelectedHouse('CASA_BLANCA')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               selectedHouse === 'CASA_BLANCA'
-                ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm'
+                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
+            <span className="w-2 h-2 rounded-full bg-blue-500" />
             Casa Blanca ({rooms.filter((r) => r.casa === 'CASA_BLANCA').length})
           </button>
           <button
             onClick={() => setSelectedHouse('CASA_AMARILLA')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               selectedHouse === 'CASA_AMARILLA'
                 ? 'bg-white dark:bg-slate-700 text-yellow-600 dark:text-yellow-400 shadow-sm'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
+            <span className="w-2 h-2 rounded-full bg-yellow-500" />
             Casa Amarilla ({rooms.filter((r) => r.casa === 'CASA_AMARILLA').length})
           </button>
         </div>
@@ -330,7 +350,12 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white">
                     Habitación {selectedRoom.number}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        selectedRoom.casa === 'CASA_BLANCA' ? 'bg-blue-500' : 'bg-yellow-500'
+                      }`}
+                    />
                     {selectedRoom.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'} • {selectedRoom.type}
                   </p>
                 </div>
@@ -354,7 +379,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                     <span className="text-slate-400 block">Precio / Noche:</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {selectedRoom.pricePerNight != null
-                        ? `$${selectedRoom.pricePerNight.toLocaleString('es-CL')}`
+                        ? `$${selectedRoom.pricePerNight.toLocaleString('es-CO')}`
                         : 'Sin configurar'}
                     </span>
                   </div>
@@ -398,7 +423,7 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                     <div className="text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
                       <p>Check-In: {selectedRoomActiveRes.checkIn}</p>
                       <p>Check-Out: {selectedRoomActiveRes.checkOut} ({selectedRoomActiveRes.nights} noches)</p>
-                      <p>Total: ${selectedRoomActiveRes.totalAmount.toLocaleString('es-CL')} | Pendiente: ${selectedRoomActiveRes.pendingAmount.toLocaleString('es-CL')}</p>
+                      <p>Total: ${selectedRoomActiveRes.totalAmount.toLocaleString('es-CO')} | Pendiente: ${selectedRoomActiveRes.pendingAmount.toLocaleString('es-CO')}</p>
                     </div>
                   </div>
                 ) : selectedRoom.bookable ? (
@@ -508,6 +533,33 @@ export const VisualMapView: React.FC<VisualMapViewProps> = ({
                     >
                       Mantenimiento
                     </button>
+                    {selectedRoom.bookable ? (
+                      <button
+                        onClick={() => {
+                          if (
+                            !confirm(
+                              `¿Pasar la Habitación ${selectedRoom.number} a Uso Interno? No aparecerá disponible para reservas de huéspedes hasta que la reactives.`
+                            )
+                          )
+                            return;
+                          updateRoom({ ...selectedRoom, bookable: false, status: 'uso_interno' });
+                          setSelectedRoom(null);
+                        }}
+                        className="px-2.5 py-1 bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200 text-[11px] font-semibold rounded-lg"
+                      >
+                        Activar Uso Interno
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          updateRoom({ ...selectedRoom, bookable: true, status: 'disponible' });
+                          setSelectedRoom(null);
+                        }}
+                        className="px-2.5 py-1 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 text-[11px] font-semibold rounded-lg"
+                      >
+                        Reactivar para Huéspedes
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

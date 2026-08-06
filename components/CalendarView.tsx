@@ -115,26 +115,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   : 'text-slate-500'
               }`}
             >
-              Todas (22)
+              Todas ({rooms.length})
             </button>
             <button
               onClick={() => setHouseFilter('CASA_BLANCA')}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold transition ${
                 houseFilter === 'CASA_BLANCA'
-                  ? 'bg-white dark:bg-slate-700 text-amber-600 shadow-sm'
+                  ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm'
                   : 'text-slate-500'
               }`}
             >
+              <span className="w-2 h-2 rounded-full bg-blue-500" />
               Casa Blanca
             </button>
             <button
               onClick={() => setHouseFilter('CASA_AMARILLA')}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold transition ${
                 houseFilter === 'CASA_AMARILLA'
                   ? 'bg-white dark:bg-slate-700 text-yellow-600 shadow-sm'
                   : 'text-slate-500'
               }`}
             >
+              <span className="w-2 h-2 rounded-full bg-yellow-500" />
               Casa Amarilla
             </button>
           </div>
@@ -229,7 +231,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <span className="font-bold text-xs text-slate-900 dark:text-white">
                           Hab. {room.number}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                            room.casa === 'CASA_BLANCA'
+                              ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                              : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
+                          }`}
+                        >
                           {room.casa === 'CASA_BLANCA' ? 'CB' : 'CA'}
                         </span>
                       </div>
@@ -277,11 +285,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             style={{
                               left: `calc(${((startDay - 1) / daysInMonth) * 100}% + 2px)`,
                               width: `calc(${(spanDays / daysInMonth) * 100}% - 4px)`,
+                              minWidth: '72px',
                             }}
                           >
                             <div className="flex items-center gap-1 min-w-0 pr-1">
                               <User className="w-3 h-3 shrink-0" />
-                              <span className="text-[11px] font-bold truncate">{res.guestName}</span>
+                              <span className="text-[11px] font-bold truncate">{res.guestName.split(' ')[0]}</span>
                             </div>
                             <span className="text-[9px] uppercase font-semibold px-1 py-0.2 bg-black/20 rounded hidden sm:inline">
                               {res.channel}
@@ -351,11 +360,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Total:</span>
-                    <span className="font-bold">${selectedRes.totalAmount.toLocaleString('es-CL')}</span>
+                    <span className="font-bold">${selectedRes.totalAmount.toLocaleString('es-CO')}</span>
                   </div>
                   <div className="flex justify-between text-rose-600 font-bold">
                     <span>Saldo Pendiente:</span>
-                    <span>${selectedRes.pendingAmount.toLocaleString('es-CL')}</span>
+                    <span>${selectedRes.pendingAmount.toLocaleString('es-CO')}</span>
                   </div>
                 </div>
 

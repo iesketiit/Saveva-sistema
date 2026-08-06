@@ -29,7 +29,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { rooms, reservations, language, setActiveTab } = usePms();
 
   const bookableRooms = rooms.filter((r) => r.bookable);
-  const totalRooms = bookableRooms.length;
+  const totalRooms = rooms.length;
   const availableRooms = bookableRooms.filter((r) => r.status === 'disponible').length;
   const occupiedRooms = bookableRooms.filter((r) => r.status === 'ocupada').length;
   const cleaningRooms = bookableRooms.filter((r) => r.status === 'pendiente_limpieza').length;
@@ -187,7 +187,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="mt-3">
             {totalPendingPayments > 0 ? (
               <span className="text-2xl font-black text-amber-600 dark:text-amber-400">
-                ${totalPendingPayments.toLocaleString('es-CL')}
+                ${totalPendingPayments.toLocaleString('es-CO')}
               </span>
             ) : (
               <span className="text-sm text-slate-400">No existen pagos pendientes.</span>
@@ -289,7 +289,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {res.guestName}
                     </span>
                     <span className="text-xs text-slate-500">
-                      Hab. {res.roomId.replace('room-', '')} • Saldo: ${res.pendingAmount.toLocaleString('es-CL')}
+                      Hab. {res.roomId.replace('room-', '')} • Saldo: ${res.pendingAmount.toLocaleString('es-CO')}
                     </span>
                   </div>
 

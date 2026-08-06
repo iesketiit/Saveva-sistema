@@ -126,22 +126,24 @@ export const RoomsView: React.FC = () => {
           </button>
           <button
             onClick={() => setHouseFilter('CASA_BLANCA')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
               houseFilter === 'CASA_BLANCA'
-                ? 'bg-white dark:bg-slate-700 text-amber-600 shadow-sm'
+                ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm'
                 : 'text-slate-500'
             }`}
           >
+            <span className="w-2 h-2 rounded-full bg-blue-500" />
             Casa Blanca ({rooms.filter((r) => r.casa === 'CASA_BLANCA').length})
           </button>
           <button
             onClick={() => setHouseFilter('CASA_AMARILLA')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
               houseFilter === 'CASA_AMARILLA'
                 ? 'bg-white dark:bg-slate-700 text-yellow-600 shadow-sm'
                 : 'text-slate-500'
             }`}
           >
+            <span className="w-2 h-2 rounded-full bg-yellow-500" />
             Casa Amarilla ({rooms.filter((r) => r.casa === 'CASA_AMARILLA').length})
           </button>
         </div>
@@ -164,12 +166,17 @@ export const RoomsView: React.FC = () => {
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
+                    className={`flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
                       room.casa === 'CASA_BLANCA'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200'
                         : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200'
                     }`}
                   >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        room.casa === 'CASA_BLANCA' ? 'bg-blue-500' : 'bg-yellow-500'
+                      }`}
+                    />
                     {room.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}
                   </span>
                   {!room.bookable && (
@@ -189,7 +196,7 @@ export const RoomsView: React.FC = () => {
                   <DollarSign className="w-4 h-4 text-emerald-500" />
                   {room.pricePerNight != null ? (
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      ${room.pricePerNight.toLocaleString('es-CL')} / noche
+                      ${room.pricePerNight.toLocaleString('es-CO')} / persona / noche
                     </span>
                   ) : (
                     <span className="font-semibold text-amber-600 dark:text-amber-400">
@@ -265,7 +272,7 @@ export const RoomsView: React.FC = () => {
 
               <form onSubmit={handleSaveEditRoom} className="space-y-4 text-xs">
                 <div>
-                  <label className="font-semibold block mb-1">Precio por Noche ($)</label>
+                  <label className="font-semibold block mb-1">Precio por Persona/Noche ($)</label>
                   <input
                     type="number"
                     placeholder="Sin configurar"
@@ -399,7 +406,7 @@ export const RoomsView: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="font-semibold block mb-1">Precio Noche ($)</label>
+                    <label className="font-semibold block mb-1">Precio por Persona/Noche ($)</label>
                     <input
                       type="number"
                       value={newPrice}

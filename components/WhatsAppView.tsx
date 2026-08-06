@@ -46,7 +46,7 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
       title: '1. Confirmación de Reserva',
       type: 'confirmacion',
       text: selectedRes
-        ? `¡Hola ${selectedRes.guestName}! 👋 Confirmamos tu reserva ${selectedRes.code} en Hostal Saveva. 🏨\n\n📌 Habitación: ${selectedRes.roomId.replace('room-', '')}\n📅 Check-In: ${selectedRes.checkIn}\n📅 Check-Out: ${selectedRes.checkOut} (${selectedRes.nights} noches)\n💰 Total: $${selectedRes.totalAmount.toLocaleString('es-CL')} (Saldo pendiente: $${selectedRes.pendingAmount.toLocaleString('es-CL')})\n\n¡Te esperamos con el mejor servicio!`
+        ? `¡Hola ${selectedRes.guestName}! 👋 Confirmamos tu reserva ${selectedRes.code} en Hostal Saveva. 🏨\n\n📌 Habitación: ${selectedRes.roomId.replace('room-', '')}\n📅 Check-In: ${selectedRes.checkIn}\n📅 Check-Out: ${selectedRes.checkOut} (${selectedRes.nights} noches)\n💰 Total: $${selectedRes.totalAmount.toLocaleString('es-CO')} (Saldo pendiente: $${selectedRes.pendingAmount.toLocaleString('es-CO')})\n\n¡Te esperamos con el mejor servicio!`
         : '',
     },
     {
@@ -67,7 +67,7 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
       title: '4. Recordatorio de Pago / Saldo Pendiente',
       type: 'cobro',
       text: selectedRes
-        ? `Hola ${selectedRes.guestName}. Recordamos que tienes un saldo pendiente de $${selectedRes.pendingAmount.toLocaleString('es-CL')} correspondiente a tu reserva ${selectedRes.code}.\n\nPuedes pagar en recepción en efectivo, tarjeta o por transferencia bancaria (Banco Estado).\n\nCualquier duda quedamos atentos. ¡Gracias!`
+        ? `Hola ${selectedRes.guestName}. Recordamos que tienes un saldo pendiente de $${selectedRes.pendingAmount.toLocaleString('es-CO')} correspondiente a tu reserva ${selectedRes.code}.\n\nPuedes pagar en recepción en efectivo, tarjeta o por transferencia bancaria (Banco Estado).\n\nCualquier duda quedamos atentos. ¡Gracias!`
         : '',
     },
     {
