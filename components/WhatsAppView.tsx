@@ -31,9 +31,13 @@ import {
 
 interface WhatsAppViewProps {
   initialResId?: string;
+  // Cuando se llega desde una notificación (check-in/check-out/pago hoy),
+  // indica qué plantilla resaltar para que la recepcionista no tenga que
+  // buscarla entre las 6 — la ve destacada de inmediato.
+  initialTemplateType?: string;
 }
 
-export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
+export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId, initialTemplateType }) => {
   const { reservations, rooms, language } = usePms();
   const [selectedResId, setSelectedResId] = useState<string>(initialResId || reservations[0]?.id || '');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -71,7 +75,14 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
         : '',
     },
     {
-      title: '5. Agradecimiento & Despedida',
+      title: '5. Recordatorio de Check-Out',
+      type: 'checkout_reminder',
+      text: selectedRes
+        ? `Hola ${selectedRes.guestName} 👋 Te recordamos que tu Check-Out en Hostal Saveva es hoy antes de las 12:00 hrs.\n\nPor favor entrega las llaves en recepción antes de salir. Si necesitas dejar tu equipaje unas horas más, avísanos y con gusto lo guardamos. ¡Gracias por tu estadía!`
+        : '',
+    },
+    {
+      title: '6. Agradecimiento & Despedida',
       type: 'despedida',
       text: selectedRes
         ? `¡Muchas gracias por alojarte en Hostal Saveva, ${selectedRes.guestName}! 😊\nEsperamos que hayas disfrutado tu paso por Medellín. Te agradeceríamos mucho si nos dejas un comentario en Booking/Google. ¡Buen viaje de regreso!`
@@ -147,17 +158,29 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
 
       {/* Templates List */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {templates.map((tpl, idx) => (
+        {templates.map((tpl, idx) => {
+          const isSuggested = !!initialTemplateType && tpl.type === initialTemplateType;
+          return (
           <div
             key={idx}
-            className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between"
+            className={`bg-white dark:bg-slate-900 p-5 rounded-3xl border shadow-sm flex flex-col justify-between ${
+              isSuggested
+                ? 'border-emerald-500 ring-2 ring-emerald-400/60'
+                : 'border-slate-200 dark:border-slate-800'
+            }`}
           >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-bold text-sm text-slate-900 dark:text-white">{tpl.title}</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-full">
-                  WhatsApp
-                </span>
+                {isSuggested ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-600 text-white rounded-full">
+                    Sugerido
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-full">
+                    WhatsApp
+                  </span>
+                )}
               </div>
 
               <textarea
@@ -196,7 +219,8 @@ export const WhatsAppView: React.FC<WhatsAppViewProps> = ({ initialResId }) => {
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

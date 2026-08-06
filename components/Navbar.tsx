@@ -29,6 +29,7 @@ interface NavbarProps {
   onOpenAiAssistant?: () => void;
   onOpenGlobalSearch?: () => void;
   onOpenTour?: () => void;
+  onOpenWhatsApp?: (resId: string, templateType?: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -36,6 +37,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAiAssistant,
   onOpenGlobalSearch,
   onOpenTour,
+  onOpenWhatsApp,
 }) => {
   const {
     language,
@@ -184,12 +186,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {getTranslation(language, 'noNotifications')}
                       </div>
                     ) : (
-                      notifications.map((n) => (
+                      notifications.map((n) => {
+                        // Mapea el tipo de notificación operativa a la
+                        // plantilla de WhatsApp que corresponde, para que al
+                        // tocarla se abra ya resaltada — la recepcionista no
+                        // tiene que buscarla entre las 6 plantillas.
+                        const templateTypeForNotif: Record<string, string> = {
+                          checkin: 'llegada',
+                          checkout: 'checkout_reminder',
+                          pago: 'cobro',
+                        };
+                        const suggestedTemplate = templateTypeForNotif[n.type];
+
+                        return (
                         <div
                           key={n.id}
                           onClick={() => {
                             markNotificationRead(n.id);
-                            if (n.linkTab) setActiveTab(n.linkTab);
+                            if (n.reservationId && onOpenWhatsApp) {
+                              onOpenWhatsApp(n.reservationId, suggestedTemplate);
+                            } else if (n.linkTab) {
+                              setActiveTab(n.linkTab);
+                            }
                             setShowNotifDropdown(false);
                           }}
                           className={`p-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition ${
@@ -207,8 +225,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                             {n.message}
                           </p>
+                          {n.reservationId && suggestedTemplate && (
+                            <span className="inline-block mt-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              Toca para enviar recordatorio por WhatsApp →
+                            </span>
+                          )}
                         </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </motion.div>
