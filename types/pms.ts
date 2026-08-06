@@ -161,6 +161,10 @@ export interface NotificationItem {
   timestamp: string;
   read: boolean;
   linkTab?: string;
+  // Si la notificación corresponde a una reserva puntual (checkin, checkout,
+  // pago), permite abrir WhatsApp directo con esa reserva ya seleccionada
+  // en vez de que la recepcionista tenga que buscarla manualmente.
+  reservationId?: string;
 }
 
 export type UserRole = 'admin' | 'recepcion';
