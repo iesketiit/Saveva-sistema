@@ -179,6 +179,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           savedCashShifts,
           savedTheme,
           savedLang,
+          savedNotifLastGen,
         ] = await Promise.all([
           dataService.loadJSON<Room[]>('saveva_rooms'),
           dataService.loadJSON<Guest[]>('saveva_guests'),
@@ -190,6 +191,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dataService.loadJSON<CashShift[]>('saveva_cash_shifts'),
           dataService.loadString('saveva_theme'),
           dataService.loadString('saveva_lang'),
+          dataService.loadString('saveva_notif_last_gen'),
         ]);
 
         if (cancelled) return;
@@ -211,7 +213,85 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (savedPayments) setPayments(savedPayments);
         if (savedCleaningTasks) setCleaningTasks(savedCleaningTasks);
         if (savedAuditLogs) setAuditLogs(savedAuditLogs);
-        if (savedNotifications) setNotifications(savedNotifications);
+
+        // Notificaciones operativas del día: check-ins, check-outs, pagos
+        // pendientes y limpieza pendiente. Antes solo se generaba una
+        // notificación al crear una reserva nueva — el resto de los tipos
+        // (checkin, checkout, pago, limpieza) estaban definidos pero nunca
+        // se disparaban, así que nunca "llegaban". Se generan una sola vez
+        // por día (se guarda la fecha en saveva_notif_last_gen) para no
+        // duplicarlas cada vez que alguien recarga la app el mismo día.
+        const todayStrForNotif = getTodayStr();
+        let notifsToUse = savedNotifications || notifications;
+
+        if (savedNotifLastGen !== todayStrForNotif) {
+          const reservationsForNotif = savedRes || reservations;
+          const cleaningForNotif = savedCleaningTasks || cleaningTasks;
+          const generated: NotificationItem[] = [];
+
+          reservationsForNotif.forEach((r) => {
+            if (r.checkIn === todayStrForNotif && r.status === 'confirmada') {
+              generated.push({
+                id: `notif-checkin-${r.id}-${todayStrForNotif}`,
+                title: 'Check-in Hoy',
+                message: `${r.guestName} tiene check-in hoy (reserva ${r.code}).`,
+                type: 'checkin',
+                timestamp: 'Ahora',
+                read: false,
+                linkTab: 'reservas',
+                reservationId: r.id,
+              });
+            }
+            if (r.checkOut === todayStrForNotif && r.status === 'ocupada') {
+              generated.push({
+                id: `notif-checkout-${r.id}-${todayStrForNotif}`,
+                title: 'Check-out Hoy',
+                message: `${r.guestName} tiene check-out hoy (reserva ${r.code}).`,
+                type: 'checkout',
+                timestamp: 'Ahora',
+                read: false,
+                linkTab: 'reservas',
+                reservationId: r.id,
+              });
+            }
+            if (
+              r.pendingAmount > 0 &&
+              r.checkOut <= todayStrForNotif &&
+              r.status !== 'finalizada' &&
+              r.status !== 'cancelada'
+            ) {
+              generated.push({
+                id: `notif-pago-${r.id}-${todayStrForNotif}`,
+                title: 'Pago Pendiente',
+                message: `${r.guestName} tiene un saldo pendiente de $${r.pendingAmount.toLocaleString('es-CO')} (reserva ${r.code}).`,
+                type: 'pago',
+                timestamp: 'Ahora',
+                read: false,
+                linkTab: 'reservas',
+                reservationId: r.id,
+              });
+            }
+          });
+
+          const pendingCleaningCount = cleaningForNotif.filter((c) => c.status === 'pendiente').length;
+          if (pendingCleaningCount > 0) {
+            generated.push({
+              id: `notif-limpieza-${todayStrForNotif}`,
+              title: 'Limpieza Pendiente',
+              message: `${pendingCleaningCount} habitación(es) con limpieza pendiente.`,
+              type: 'limpieza',
+              timestamp: 'Ahora',
+              read: false,
+              linkTab: 'limpieza',
+            });
+          }
+
+          if (generated.length > 0) {
+            notifsToUse = [...generated, ...notifsToUse];
+          }
+          dataService.saveString('saveva_notif_last_gen', todayStrForNotif);
+        }
+        setNotifications(notifsToUse);
 
         // Corte automático "por si se olvida": si hay un turno de caja
         // abierto de un día anterior, lo cerramos solos apenas carga la app
