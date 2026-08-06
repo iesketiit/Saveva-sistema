@@ -16,6 +16,7 @@ import {
   House,
   BookingChannel,
   PaymentRecord,
+  CashShift,
 } from '@/types/pms';
 import {
   INITIAL_ROOMS,
@@ -27,6 +28,7 @@ import {
   INITIAL_PAYMENTS,
 } from '@/lib/pms-initial-data';
 import { dataService } from '@/lib/services';
+import { getAvailableCapacity, isExclusiveRoomType } from '@/lib/room-availability';
 import { useAuth } from '@/context/AuthContext';
 
 interface PmsContextType {
@@ -57,6 +59,7 @@ interface PmsContextType {
   // Guest Actions
   addGuest: (guest: Omit<Guest, 'id' | 'totalStays' | 'createdAt'>) => Guest;
   updateGuest: (guest: Guest) => void;
+  deleteGuest: (guestId: string) => { success: boolean; message?: string };
 
   // Reservation Actions
   addReservation: (
@@ -64,7 +67,13 @@ interface PmsContextType {
   ) => { success: boolean; message?: string; reservation?: Reservation };
   updateReservation: (res: Reservation) => void;
   deleteReservation: (id: string) => void;
-  checkAvailability: (roomId: string, checkIn: string, checkOut: string, excludeBookingId?: string) => boolean;
+  checkAvailability: (
+    roomId: string,
+    checkIn: string,
+    checkOut: string,
+    excludeBookingId?: string,
+    guestsToAdd?: number
+  ) => boolean;
 
   // Workflows
   performCheckIn: (reservationId: string, receptionist?: string, notes?: string) => void;
@@ -76,7 +85,7 @@ interface PmsContextType {
     method?: PaymentMethod,
     receptionist?: string,
     notes?: string
-  ) => void;
+  ) => PaymentRecord;
 
   // System & Notifications
   markNotificationRead: (id: string) => void;
@@ -88,9 +97,32 @@ interface PmsContextType {
   // limpieza y notificaciones. No borra usuarios ni la bitácora de auditoría.
   resetSystemData: () => void;
 
+  // Turno de Caja
+  cashShifts: CashShift[];
+  currentCashShift: CashShift | null;
+  openCashShift: (openedBy?: string) => void;
+  closeCashShift: (closedBy?: string, notes?: string) => void;
+
   // Search
   globalQuery: string;
   setGlobalQuery: (query: string) => void;
+}
+
+// Suma ingresos/egresos registrados dentro de un rango de fecha/hora dado
+// (usado tanto para cerrar un turno manualmente como para el auto-cierre).
+function paymentsForShift(payments: PaymentRecord[], fromISO: string, toISO: string) {
+  const from = new Date(fromISO).getTime();
+  const to = new Date(toISO).getTime();
+  let ingresos = 0;
+  let egresos = 0;
+  payments.forEach((p) => {
+    const t = new Date(p.date).getTime();
+    if (t >= from && t <= to) {
+      if (p.type === 'ingreso') ingresos += p.amount;
+      else egresos += p.amount;
+    }
+  });
+  return { ingresos, egresos };
 }
 
 const PmsContext = createContext<PmsContextType | undefined>(undefined);
@@ -104,6 +136,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [cashShifts, setCashShifts] = useState<CashShift[]>([]);
 
   // El rol activo viene de la sesión autenticada (AuthContext), no de un
   // toggle local. Mientras carga la sesión o si por algún motivo no hay
@@ -134,19 +167,76 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const timer = setTimeout(async () => {
       try {
-        const [savedRooms, savedGuests, savedRes, savedTheme, savedLang] = await Promise.all([
+        const [
+          savedRooms,
+          savedGuests,
+          savedRes,
+          savedPayments,
+          savedCleaningTasks,
+          savedAuditLogs,
+          savedNotifications,
+          savedCashShifts,
+          savedTheme,
+          savedLang,
+        ] = await Promise.all([
           dataService.loadJSON<Room[]>('saveva_rooms'),
           dataService.loadJSON<Guest[]>('saveva_guests'),
           dataService.loadJSON<Reservation[]>('saveva_reservations'),
+          dataService.loadJSON<PaymentRecord[]>('saveva_payments'),
+          dataService.loadJSON<CleaningTask[]>('saveva_cleaning_tasks'),
+          dataService.loadJSON<AuditLog[]>('saveva_audit_logs'),
+          dataService.loadJSON<NotificationItem[]>('saveva_notifications'),
+          dataService.loadJSON<CashShift[]>('saveva_cash_shifts'),
           dataService.loadString('saveva_theme'),
           dataService.loadString('saveva_lang'),
         ]);
 
         if (cancelled) return;
 
-        if (savedRooms) setRooms(savedRooms);
+        if (savedRooms) {
+          // Saneo no destructivo: el hostal no tiene agua caliente en ninguna
+          // habitación, así que quitamos esa característica de cualquier
+          // habitación que la traiga guardada de antes, sin tocar precio,
+          // estado ni el resto de sus datos.
+          const sanitizedRooms = savedRooms.map((r) =>
+            r.features?.includes('Agua Caliente')
+              ? { ...r, features: r.features.filter((f) => f !== 'Agua Caliente') }
+              : r
+          );
+          setRooms(sanitizedRooms);
+        }
         if (savedGuests) setGuests(savedGuests);
         if (savedRes) setReservations(savedRes);
+        if (savedPayments) setPayments(savedPayments);
+        if (savedCleaningTasks) setCleaningTasks(savedCleaningTasks);
+        if (savedAuditLogs) setAuditLogs(savedAuditLogs);
+        if (savedNotifications) setNotifications(savedNotifications);
+
+        // Corte automático "por si se olvida": si hay un turno de caja
+        // abierto de un día anterior, lo cerramos solos apenas carga la app
+        // (con corte a las 23:59:59 del día en que se abrió) y dejamos listo
+        // un turno nuevo para hoy.
+        let shiftsToUse = savedCashShifts || [];
+        const todayStr = new Date().toISOString().split('T')[0];
+        shiftsToUse = shiftsToUse.map((shift) => {
+          const openedDay = shift.openedAt.split('T')[0];
+          if (shift.status === 'abierto' && openedDay !== todayStr) {
+            const dayEnd = `${openedDay}T23:59:59`;
+            const totals = paymentsForShift(savedPayments || payments, shift.openedAt, dayEnd);
+            return {
+              ...shift,
+              status: 'cerrado' as const,
+              closedAt: dayEnd,
+              closedBy: 'Cierre automático',
+              autoClosed: true,
+              totalIngresos: totals.ingresos,
+              totalEgresos: totals.egresos,
+              balance: totals.ingresos - totals.egresos,
+            };
+          }
+          return shift;
+        });
+        setCashShifts(shiftsToUse);
         if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme);
         if (savedLang === 'es' || savedLang === 'en') setLanguage(savedLang as Language);
       } catch {
@@ -169,9 +259,14 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     dataService.saveJSON('saveva_rooms', rooms);
     dataService.saveJSON('saveva_guests', guests);
     dataService.saveJSON('saveva_reservations', reservations);
+    dataService.saveJSON('saveva_payments', payments);
+    dataService.saveJSON('saveva_cleaning_tasks', cleaningTasks);
+    dataService.saveJSON('saveva_audit_logs', auditLogs);
+    dataService.saveJSON('saveva_notifications', notifications);
+    dataService.saveJSON('saveva_cash_shifts', cashShifts);
     dataService.saveString('saveva_theme', theme);
     dataService.saveString('saveva_lang', language);
-  }, [isLoaded, rooms, guests, reservations, theme, language]);
+  }, [isLoaded, rooms, guests, reservations, payments, cleaningTasks, auditLogs, notifications, cashShifts, theme, language]);
 
   // Sync html element theme
   useEffect(() => {
@@ -186,7 +281,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addAuditLog = (action: string, details: string, entity: AuditLog['entity']) => {
     const newLog: AuditLog = {
       id: `audit-${Date.now()}`,
-      timestamp: new Date().toLocaleString('es-CL'),
+      timestamp: new Date().toLocaleString('es-CO'),
       userId: currentUser?.id || (currentRole === 'admin' ? 'usr-admin' : 'usr-rec'),
       userName: currentUser?.name || (currentRole === 'admin' ? 'Administrador' : 'Recepción'),
       action,
@@ -197,23 +292,26 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Availability Check (Prevents double booking)
-  const checkAvailability = (roomId: string, checkIn: string, checkOut: string, excludeBookingId?: string): boolean => {
+  // guestsToAdd = cuántas personas nuevas se quieren hospedar en ese rango.
+  // En habitaciones compartidas, alcanza con que quede cupo suficiente; en
+  // las exclusivas (Sencilla/Matrimonial), cualquier cruce de fechas bloquea
+  // la habitación entera.
+  const checkAvailability = (
+    roomId: string,
+    checkIn: string,
+    checkOut: string,
+    excludeBookingId?: string,
+    guestsToAdd = 1
+  ): boolean => {
     const newIn = new Date(checkIn).getTime();
     const newOut = new Date(checkOut).getTime();
-
     if (newIn >= newOut) return false;
 
-    return !reservations.some((r) => {
-      if (r.roomId !== roomId) return false;
-      if (r.status === 'cancelada' || r.status === 'finalizada') return false;
-      if (excludeBookingId && r.id === excludeBookingId) return false;
+    const room = rooms.find((r) => r.id === roomId);
+    if (!room) return false;
 
-      const existingIn = new Date(r.checkIn).getTime();
-      const existingOut = new Date(r.checkOut).getTime();
-
-      // Overlap check
-      return Math.max(newIn, existingIn) < Math.min(newOut, existingOut);
-    });
+    const available = getAvailableCapacity(room, checkIn, checkOut, reservations, excludeBookingId);
+    return available >= guestsToAdd;
   };
 
   // Rooms CRUD
@@ -270,15 +368,47 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addAuditLog('Edición Huésped', `Actualizados datos de ${updatedGuest.name} ${updatedGuest.surname}`, 'huesped');
   };
 
+  const deleteGuest = (guestId: string): { success: boolean; message?: string } => {
+    const guest = guests.find((g) => g.id === guestId);
+    if (!guest) return { success: false, message: 'Huésped no encontrado.' };
+
+    const hasActiveReservation = reservations.some(
+      (r) => r.guestId === guestId && (r.status === 'confirmada' || r.status === 'ocupada')
+    );
+    if (hasActiveReservation) {
+      return {
+        success: false,
+        message: 'Este huésped tiene una reserva activa o en curso. Cancela o finaliza esa reserva antes de eliminarlo.',
+      };
+    }
+
+    setGuests((prev) => prev.filter((g) => g.id !== guestId));
+    addAuditLog('Eliminar Huésped', `Eliminado huésped ${guest.name} ${guest.surname} (${guest.passport})`, 'huesped');
+    return { success: true };
+  };
+
   // Reservation CRUD
   const addReservation = (
     resData: Omit<Reservation, 'id' | 'code' | 'totalAmount' | 'pendingAmount' | 'createdAt'>
   ) => {
-    const isAvailable = checkAvailability(resData.roomId, resData.checkIn, resData.checkOut);
+    const room = rooms.find((r) => r.id === resData.roomId);
+    const isAvailable = checkAvailability(
+      resData.roomId,
+      resData.checkIn,
+      resData.checkOut,
+      undefined,
+      resData.guestsCount
+    );
     if (!isAvailable) {
+      const available = room
+        ? getAvailableCapacity(room, resData.checkIn, resData.checkOut, reservations)
+        : 0;
       return {
         success: false,
-        message: '¡La habitación seleccionada NO está disponible en el rango de fechas elegido! (Prevención de Doble Reserva)',
+        message:
+          available > 0
+            ? `Esta habitación solo tiene ${available} cupo(s) disponible(s) en esas fechas (pediste ${resData.guestsCount}).`
+            : '¡La habitación seleccionada NO está disponible en el rango de fechas elegido! (Prevención de Doble Reserva)',
       };
     }
 
@@ -286,7 +416,8 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       1,
       Math.ceil((new Date(resData.checkOut).getTime() - new Date(resData.checkIn).getTime()) / (1000 * 60 * 60 * 24))
     );
-    const totalAmount = nights * resData.pricePerNight;
+    // El valor es por persona, no por habitación.
+    const totalAmount = nights * resData.pricePerNight * resData.guestsCount;
     const pendingAmount = Math.max(0, totalAmount - resData.paidAmount);
 
     const newReservation: Reservation = {
@@ -301,12 +432,19 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setReservations((prev) => [newReservation, ...prev]);
 
-    // Update room status if checkIn is today
-    const today = new Date().toISOString().split('T')[0];
-    if (resData.checkIn === today) {
-      updateRoomStatus(resData.roomId, 'checkin_hoy');
-    } else {
-      updateRoomStatus(resData.roomId, 'reservada');
+    // Update room status if checkIn is today — en habitaciones compartidas
+    // solo la marcamos como ocupada/reservada si con esta reserva se llena
+    // toda la capacidad; si quedan cupos libres, se mantiene "disponible"
+    // para que se sigan pudiendo agregar huéspedes.
+    if (room) {
+      const remaining = getAvailableCapacity(room, resData.checkIn, resData.checkOut, [
+        ...reservations,
+        newReservation,
+      ]);
+      const today = new Date().toISOString().split('T')[0];
+      if (remaining <= 0) {
+        updateRoomStatus(resData.roomId, resData.checkIn === today ? 'checkin_hoy' : 'reservada');
+      }
     }
 
     // Increment guest stays count
@@ -328,7 +466,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     addAuditLog(
       'Creación de Reserva',
-      `Creada reserva ${newReservation.code} para ${newReservation.guestName} por $${totalAmount.toLocaleString('es-CL')}`,
+      `Creada reserva ${newReservation.code} para ${newReservation.guestName} por $${totalAmount.toLocaleString('es-CO')}`,
       'reserva'
     );
 
@@ -342,8 +480,24 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteReservation = (id: string) => {
     const res = reservations.find((r) => r.id === id);
-    setReservations((prev) => prev.filter((r) => r.id !== id));
-    addAuditLog('Eliminar Reserva', `Eliminada reserva ${res?.code || id}`, 'reserva');
+    if (!res) return;
+
+    const remainingReservations = reservations.filter((r) => r.id !== id);
+    setReservations(remainingReservations);
+
+    // Si no queda ninguna otra reserva activa (confirmada u ocupada) para esa
+    // habitación, la dejamos disponible de nuevo automáticamente.
+    const stillOccupied = remainingReservations.some(
+      (r) => r.roomId === res.roomId && (r.status === 'confirmada' || r.status === 'ocupada')
+    );
+    if (!stillOccupied) {
+      const room = rooms.find((rm) => rm.id === res.roomId);
+      if (room && room.status !== 'mantenimiento' && room.status !== 'fumigacion' && room.status !== 'fuera_de_servicio' && room.status !== 'uso_interno') {
+        updateRoomStatus(res.roomId, 'disponible');
+      }
+    }
+
+    addAuditLog('Eliminar Reserva', `Eliminada reserva ${res.code} de ${res.guestName}. Habitación liberada.`, 'reserva');
   };
 
   // Workflows: Check-In & Check-Out
@@ -351,7 +505,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = reservations.find((r) => r.id === reservationId);
     if (!res) return;
 
-    const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+    const time = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
     setReservations((prev) =>
       prev.map((r) =>
@@ -367,7 +521,22 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    updateRoomStatus(res.roomId, 'ocupada');
+    // En habitaciones compartidas, solo marcamos la habitación como
+    // "ocupada" si con este check-in se llena toda la capacidad; si quedan
+    // cupos libres, se mantiene disponible para seguir recibiendo huéspedes.
+    const roomForCheckin = rooms.find((rm) => rm.id === res.roomId);
+    if (roomForCheckin) {
+      if (isExclusiveRoomType(roomForCheckin.type)) {
+        updateRoomStatus(res.roomId, 'ocupada');
+      } else {
+        const occupiedGuests = reservations
+          .filter((r) => r.roomId === roomForCheckin.id && (r.status === 'confirmada' || r.status === 'ocupada'))
+          .reduce((sum, r) => sum + r.guestsCount, 0);
+        if (occupiedGuests >= roomForCheckin.capacity) {
+          updateRoomStatus(res.roomId, 'ocupada');
+        }
+      }
+    }
 
     addAuditLog(
       'Check-In Exitoso',
@@ -380,7 +549,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = reservations.find((r) => r.id === reservationId);
     if (!res) return;
 
-    const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+    const time = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
     setReservations((prev) =>
       prev.map((r) =>
@@ -396,18 +565,27 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    // Automatically set room to Pendiente de Limpieza
-    updateRoomStatus(res.roomId, 'pendiente_limpieza');
+    // En habitaciones compartidas, solo pasamos a "Pendiente de Limpieza" si
+    // este check-out deja la habitación completamente vacía; si aún quedan
+    // otros huéspedes activos, se mantiene disponible con el cupo liberado.
+    const roomObj = rooms.find((rm) => rm.id === res.roomId);
+    const otherActiveGuests = reservations.filter(
+      (r) => r.roomId === res.roomId && r.id !== reservationId && (r.status === 'confirmada' || r.status === 'ocupada')
+    );
+    const roomFullyEmpties = !roomObj || isExclusiveRoomType(roomObj.type) || otherActiveGuests.length === 0;
+
+    if (roomFullyEmpties) {
+      updateRoomStatus(res.roomId, 'pendiente_limpieza');
+    }
 
     // Add or update cleaning task
-    const roomObj = rooms.find((rm) => rm.id === res.roomId);
-    if (roomObj) {
+    if (roomFullyEmpties && roomObj) {
       const existingTask = cleaningTasks.find((t) => t.roomId === res.roomId);
       if (existingTask) {
         setCleaningTasks((prev) =>
           prev.map((t) =>
             t.roomId === res.roomId
-              ? { ...t, status: 'pendiente', updatedAt: `${new Date().toLocaleDateString('es-CL')} ${time}` }
+              ? { ...t, status: 'pendiente', updatedAt: `${new Date().toLocaleDateString('es-CO')} ${time}` }
               : t
           )
         );
@@ -419,7 +597,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           roomNumber: roomObj.number,
           status: 'pendiente',
           notes: `Check-out realizado hoy por ${res.guestName}`,
-          updatedAt: `${new Date().toLocaleDateString('es-CL')} ${time}`,
+          updatedAt: `${new Date().toLocaleDateString('es-CO')} ${time}`,
         };
         setCleaningTasks((prev) => [newTask, ...prev]);
       }
@@ -441,7 +619,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ...t,
               status,
               assignedTo: assignedTo || t.assignedTo,
-              updatedAt: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+              updatedAt: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
             }
           : t
       )
@@ -521,15 +699,97 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     addAuditLog(
       'Registro de Pago',
-      `Registrado pago de $${amount.toLocaleString('es-CL')} (${method}) ${notes ? `[${notes}]` : ''} por ${receptionist}`,
+      `Registrado pago de $${amount.toLocaleString('es-CO')} (${method}) ${notes ? `[${notes}]` : ''} por ${receptionist}`,
       'pago'
     );
+
+    return newPaymentRecord;
   };
 
   // Notifications
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
+
+  // Turno de Caja: apertura/cierre manual + corte automático a las 00:00.
+  const currentCashShift = cashShifts.find((s) => s.status === 'abierto') || null;
+
+  const openCashShift = (openedBy = currentUser?.name || 'Recepción Saveva') => {
+    if (currentCashShift) return; // ya hay un turno abierto
+    const newShift: CashShift = {
+      id: `shift-${Date.now()}`,
+      openedAt: new Date().toISOString(),
+      openedBy,
+      status: 'abierto',
+      totalIngresos: 0,
+      totalEgresos: 0,
+      balance: 0,
+    };
+    setCashShifts((prev) => [newShift, ...prev]);
+    addAuditLog('Apertura de Caja', `Turno de caja abierto por ${openedBy}`, 'pago');
+  };
+
+  const closeCashShift = (closedBy = currentUser?.name || 'Recepción Saveva', notes?: string) => {
+    if (!currentCashShift) return;
+    const closedAt = new Date().toISOString();
+    const totals = paymentsForShift(payments, currentCashShift.openedAt, closedAt);
+    setCashShifts((prev) =>
+      prev.map((s) =>
+        s.id === currentCashShift.id
+          ? {
+              ...s,
+              status: 'cerrado',
+              closedAt,
+              closedBy,
+              autoClosed: false,
+              totalIngresos: totals.ingresos,
+              totalEgresos: totals.egresos,
+              balance: totals.ingresos - totals.egresos,
+              notes,
+            }
+          : s
+      )
+    );
+    addAuditLog(
+      'Cierre de Caja',
+      `Turno cerrado por ${closedBy}. Ingresos: $${totals.ingresos.toLocaleString('es-CO')}, Egresos: $${totals.egresos.toLocaleString('es-CO')}`,
+      'pago'
+    );
+  };
+
+  // Si la app queda abierta pasada la medianoche, revisa cada minuto y
+  // cierra sola el turno vigente + abre uno nuevo para el día que empieza —
+  // así no depende de que alguien se acuerde de cerrar caja a mano.
+  useEffect(() => {
+    if (!isLoaded || !currentUser) return;
+    const interval = setInterval(() => {
+      setCashShifts((prev) => {
+        const open = prev.find((s) => s.status === 'abierto');
+        if (!open) return prev;
+        const openedDay = open.openedAt.split('T')[0];
+        const today = new Date().toISOString().split('T')[0];
+        if (openedDay === today) return prev;
+
+        const dayEnd = `${openedDay}T23:59:59`;
+        const totals = paymentsForShift(payments, open.openedAt, dayEnd);
+        return prev.map((s) =>
+          s.id === open.id
+            ? {
+                ...s,
+                status: 'cerrado' as const,
+                closedAt: dayEnd,
+                closedBy: 'Cierre automático',
+                autoClosed: true,
+                totalIngresos: totals.ingresos,
+                totalEgresos: totals.egresos,
+                balance: totals.ingresos - totals.egresos,
+              }
+            : s
+        );
+      });
+    }, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [isLoaded, currentUser, payments]);
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -542,11 +802,21 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // cero, sin tener que tocar la base de datos directamente.
   const resetSystemData = () => {
     setRooms((prev) =>
-      prev.map((r) =>
-        r.id === 'room-6'
-          ? { ...r, pricePerNight: null, status: 'uso_interno' }
-          : { ...r, pricePerNight: null, status: 'disponible', notes: r.fixed ? r.notes : '' }
-      )
+      prev.map((r) => {
+        const canonical = INITIAL_ROOMS.find((ir) => ir.id === r.id);
+        if (r.id === 'room-6') {
+          return canonical
+            ? { ...canonical, pricePerNight: null, status: 'uso_interno' }
+            : { ...r, pricePerNight: null, status: 'uso_interno' };
+        }
+        if (canonical) {
+          // Restaura tipo/capacidad/features canónicos (limpia "Agua Caliente"
+          // u otros datos desactualizados que hayan quedado guardados) y deja
+          // la habitación disponible y sin precio.
+          return { ...canonical, pricePerNight: null, status: 'disponible' };
+        }
+        return { ...r, pricePerNight: null, status: 'disponible', notes: '' };
+      })
     );
     setGuests([]);
     setReservations([]);
@@ -585,6 +855,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteRoom,
         addGuest,
         updateGuest,
+        deleteGuest,
         addReservation,
         updateReservation,
         deleteReservation,
@@ -597,6 +868,10 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         markAllNotificationsRead,
         addAuditLog,
         resetSystemData,
+        cashShifts,
+        currentCashShift,
+        openCashShift,
+        closeCashShift,
       }}
     >
       {children}
