@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { usePms } from '@/context/PmsContext';
 import { BookingChannel, PaymentMethod } from '@/types/pms';
-import { X, Calendar, User, BedDouble, DollarSign, Plus, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { StorageService } from '@/lib/storage-service';
+import { getAvailableCapacity, isExclusiveRoomType } from '@/lib/room-availability';
+import { X, Calendar, User, BedDouble, DollarSign, Plus, AlertCircle, CheckCircle2, Paperclip } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface NewBookingModalProps {
@@ -19,7 +21,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   preselectedRoomId,
   preselectedDateStr,
 }) => {
-  const { rooms, guests, reservations, addReservation, addGuest, language } = usePms();
+  const { rooms, guests, reservations, addReservation, addGuest, addPayment, language } = usePms();
 
   const todayStr = new Date().toISOString().split('T')[0];
   const tomorrowStr = new Date(Date.parse(todayStr) + 86400000).toISOString().split('T')[0];
@@ -36,6 +38,8 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const [channel, setChannel] = useState<BookingChannel>('Directo');
   const [initialPayment, setInitialPayment] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Efectivo');
+  const [depositReceipt, setDepositReceipt] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -75,8 +79,13 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const diffTime = dOut.getTime() - dIn.getTime();
   const nights = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
   const roomPriceConfigured = selectedRoom?.pricePerNight != null;
-  const totalAmount = (selectedRoom?.pricePerNight ?? 0) * nights;
+  // El valor es por persona, no por habitación.
+  const totalAmount = (selectedRoom?.pricePerNight ?? 0) * nights * guestsCount;
   const pendingAmount = Math.max(0, totalAmount - initialPayment);
+  const availableCapacity = selectedRoom
+    ? getAvailableCapacity(selectedRoom, checkIn, checkOut, reservations)
+    : 0;
+  const roomIsExclusive = selectedRoom ? isExclusiveRoomType(selectedRoom.type) : false;
 
   const handleCreateInlineGuest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,9 +95,9 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       name: newGuestName,
       surname: newGuestSurname,
       passport: newGuestPassport,
-      phone: newGuestPhone || '+56900000000',
+      phone: newGuestPhone || '+57 300 000 0000',
       email: `${newGuestName.toLowerCase().replace(/\s+/g, '')}@gmail.com`,
-      nationality: 'Chile',
+      nationality: 'Colombia',
       notes: 'Huésped creado rápido en nueva reserva',
     });
 
@@ -96,7 +105,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     setIsCreatingNewGuest(false);
   };
 
-  const handleSubmitBooking = (e: React.FormEvent) => {
+  const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -107,42 +116,83 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       return;
     }
 
-    // Check for double booking collision
-    const hasCollision = reservations.some((res) => {
-      if (res.roomId !== roomId || res.status === 'cancelada') return false;
-      const resIn = new Date(res.checkIn).getTime();
-      const resOut = new Date(res.checkOut).getTime();
-      const newIn = new Date(checkIn).getTime();
-      const newOut = new Date(checkOut).getTime();
-      return newIn < resOut && newOut > resIn;
-    });
-
-    if (hasCollision) {
-      setErrorMsg(`¡Atención! La Habitación ${selectedRoom.number} ya tiene una reserva en el rango de fechas seleccionado.`);
+    // Check for available capacity (cupos) in the selected date range
+    if (!selectedRoom) {
+      setErrorMsg('Selecciona una habitación válida.');
+      return;
+    }
+    const available = getAvailableCapacity(selectedRoom, checkIn, checkOut, reservations);
+    if (available < guestsCount) {
+      setErrorMsg(
+        available > 0
+          ? `La Habitación ${selectedRoom.number} solo tiene ${available} cupo(s) disponible(s) en esas fechas (pediste ${guestsCount}).`
+          : `¡Atención! La Habitación ${selectedRoom.number} ya está completa en el rango de fechas seleccionado.`
+      );
       return;
     }
 
-    const code = `RES-${Math.floor(1000 + Math.random() * 9000)}`;
+    setIsSubmitting(true);
+    try {
+      // La reserva se crea SIN abono directo — el abono se registra aparte
+      // como un pago real (para que aparezca en Pagos y quede el comprobante).
+      const result = addReservation({
+        roomId,
+        guestId: selectedGuest?.id || 'guest-1',
+        guestName: `${selectedGuest?.name || 'Huésped'} ${selectedGuest?.surname || ''}`,
+        guestPassport: selectedGuest?.passport || 'PASAPORTE',
+        guestPhone: selectedGuest?.phone || '+57 300 000 0000',
+        checkIn,
+        checkOut,
+        nights,
+        guestsCount,
+        pricePerNight: selectedRoom?.pricePerNight ?? 0,
+        paidAmount: 0,
+        channel,
+        status: 'confirmada',
+        receptionist: 'Recepción Saveva',
+        notes,
+      });
 
-    addReservation({
-      roomId,
-      guestId: selectedGuest?.id || 'guest-1',
-      guestName: `${selectedGuest?.name || 'Huésped'} ${selectedGuest?.surname || ''}`,
-      guestPassport: selectedGuest?.passport || 'PASAPORTE',
-      guestPhone: selectedGuest?.phone || '+56900000000',
-      checkIn,
-      checkOut,
-      nights,
-      guestsCount,
-      pricePerNight: selectedRoom?.pricePerNight ?? 0,
-      paidAmount: initialPayment,
-      channel,
-      status: 'confirmada',
-      receptionist: 'Recepción Saveva',
-      notes,
-    });
+      if (!result.success || !result.reservation) {
+        setErrorMsg(result.message || 'No se pudo crear la reserva.');
+        setIsSubmitting(false);
+        return;
+      }
 
-    onClose();
+      if (initialPayment > 0) {
+        const payment = addPayment({
+          reservationId: result.reservation.id,
+          type: 'ingreso',
+          amount: initialPayment,
+          method: paymentMethod,
+          date: new Date().toISOString().split('T')[0],
+          recordedBy: 'Recepción Saveva',
+          notes: 'Abono inicial de reserva',
+        });
+
+        if (depositReceipt && payment?.id) {
+          try {
+            await StorageService.saveDocument(depositReceipt, {
+              entityType: 'pago',
+              entityId: payment.id,
+              category: 'comprobante_pago',
+              notes: `Comprobante de abono - Reserva ${result.reservation.code}`,
+            });
+          } catch (uploadErr) {
+            // La reserva y el pago ya quedaron guardados; solo avisamos que
+            // el comprobante no se pudo subir, para que lo intenten desde Pagos.
+            console.error('Error subiendo comprobante de abono:', uploadErr);
+            alert(
+              'La reserva y el abono se guardaron bien, pero el comprobante no se pudo subir. Puedes adjuntarlo luego desde el módulo de Pagos.'
+            );
+          }
+        }
+      }
+
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -192,13 +242,18 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               >
                 {rooms
                   .filter((r) => r.bookable)
-                  .map((r) => (
-                    <option key={r.id} value={r.id}>
-                      Hab. {r.number} ({r.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}) - {r.type} (
-                      {r.pricePerNight != null ? `$${r.pricePerNight.toLocaleString('es-CL')}/noche` : 'precio sin configurar'}
-                      )
-                    </option>
-                  ))}
+                  .map((r) => {
+                    const cap = getAvailableCapacity(r, checkIn, checkOut, reservations);
+                    const capLabel =
+                      cap <= 0 ? 'Completa' : isExclusiveRoomType(r.type) ? 'Libre' : `${cap} cupo(s) libres`;
+                    return (
+                      <option key={r.id} value={r.id} disabled={cap <= 0}>
+                        Hab. {r.number} ({r.casa === 'CASA_BLANCA' ? 'Casa Blanca' : 'Casa Amarilla'}) - {r.type} (
+                        {r.pricePerNight != null ? `$${r.pricePerNight.toLocaleString('es-CO')}/persona/noche` : 'precio sin configurar'}
+                        ) — {capLabel}
+                      </option>
+                    );
+                  })}
               </select>
             </div>
 
@@ -317,11 +372,16 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                 <input
                   type="number"
                   min={1}
-                  max={selectedRoom.capacity}
+                  max={roomIsExclusive ? selectedRoom.capacity : Math.max(1, availableCapacity)}
                   value={guestsCount}
                   onChange={(e) => setGuestsCount(Number(e.target.value))}
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
                 />
+                {!roomIsExclusive && (
+                  <span className="text-[10px] text-slate-500 block mt-1">
+                    {availableCapacity} cupo(s) libres en esta habitación para esas fechas.
+                  </span>
+                )}
               </div>
             </div>
 
@@ -331,10 +391,16 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                 <span className="text-slate-600 dark:text-slate-300">Noches calculadas:</span>
                 <span className="font-bold text-slate-900 dark:text-white">{nights} noche(s)</span>
               </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-slate-600 dark:text-slate-300">Valor por persona/noche:</span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  ${(selectedRoom?.pricePerNight ?? 0).toLocaleString('es-CO')} x {guestsCount} huésped(es)
+                </span>
+              </div>
               <div className="flex justify-between items-center text-sm font-bold">
                 <span className="text-slate-800 dark:text-white">Total Reserva:</span>
                 <span className="text-amber-600 dark:text-amber-400 font-black text-base">
-                  ${totalAmount.toLocaleString('es-CL')}
+                  ${totalAmount.toLocaleString('es-CO')}
                 </span>
               </div>
             </div>
@@ -345,8 +411,9 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Abono Inicial ($)</label>
                 <input
                   type="number"
-                  value={initialPayment}
-                  onChange={(e) => setInitialPayment(Number(e.target.value))}
+                  value={initialPayment === 0 ? '' : initialPayment}
+                  onChange={(e) => setInitialPayment(e.target.value === '' ? 0 : Number(e.target.value))}
+                  placeholder="0"
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-emerald-600"
                 />
               </div>
@@ -358,12 +425,27 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold"
                 >
                   <option value="Efectivo">Efectivo</option>
-                  <option value="Transferencia Banco Estado">Transferencia Banco Estado</option>
-                  <option value="Webpay / Tarjeta">Webpay / Tarjeta</option>
+                  <option value="Nequi / Daviplata">Nequi / Daviplata</option>
+                  <option value="Tarjeta (Datáfono)">Tarjeta (Datáfono)</option>
                   <option value="Dólares USD">Dólares USD</option>
                 </select>
               </div>
             </div>
+
+            {initialPayment > 0 && (
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1 flex items-center gap-1.5">
+                  <Paperclip className="w-3.5 h-3.5" />
+                  <span>Comprobante del Abono (opcional)</span>
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={(e) => setDepositReceipt(e.target.files?.[0] || null)}
+                  className="w-full text-xs p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+            )}
 
             {/* Notes */}
             <div>
@@ -381,9 +463,10 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
             <div className="flex gap-2 pt-2">
               <button
                 type="submit"
-                className="flex-1 py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-white font-bold rounded-2xl shadow-lg transition"
+                disabled={isSubmitting}
+                className="flex-1 py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-white font-bold rounded-2xl shadow-lg transition disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Confirmar & Crear Reserva
+                {isSubmitting ? 'Guardando...' : 'Confirmar & Crear Reserva'}
               </button>
               <button
                 type="button"

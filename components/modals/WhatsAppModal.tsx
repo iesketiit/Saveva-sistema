@@ -59,8 +59,8 @@ export const TEMPLATES_CONFIG: {
       `¡Hola ${guestName}! 👋 Confirmamos tu reserva ${res?.code || 'HSV-2026'} en Hostal Saveva. 🏨\n\n📌 Habitación: ${
         res?.roomId ? res.roomId.replace('room-', '') : 'Asignada en recepción'
       }\n📅 Check-In: ${res?.checkIn || '14:00 hrs'}\n📅 Check-Out: ${res?.checkOut || '11:00 hrs'}\n💰 Total: $${
-        res?.totalAmount ? res.totalAmount.toLocaleString('es-CL') : '0'
-      } (Saldo pendiente: $${res?.pendingAmount ? res.pendingAmount.toLocaleString('es-CL') : '0'})\n\n¡Te esperamos con el mejor servicio en Hostal Saveva!`,
+        res?.totalAmount ? res.totalAmount.toLocaleString('es-CO') : '0'
+      } (Saldo pendiente: $${res?.pendingAmount ? res.pendingAmount.toLocaleString('es-CO') : '0'})\n\n¡Te esperamos con el mejor servicio en Hostal Saveva!`,
   },
   {
     id: 'bienvenida',
