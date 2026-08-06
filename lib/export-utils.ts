@@ -3,7 +3,7 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { Reservation, Guest, Room, CleaningTask, PaymentRecord } from '@/types/pms';
 
-export const exportReservationsPDF = (reservations: Reservation[], title = 'Reporte de Reservas - Hostal Saveva') => {
+export const exportReservationsPDF = (reservations: Reservation[], title = 'Reporte de Reservas - Hostal Saveva', periodLabel?: string) => {
   const doc = new jsPDF();
 
   // Header
@@ -40,10 +40,11 @@ export const exportReservationsPDF = (reservations: Reservation[], title = 'Repo
     styles: { fontSize: 8, cellPadding: 2 },
   });
 
-  doc.save(`Reservas_Hostal_Saveva_${new Date().toISOString().split('T')[0]}.pdf`);
+  const suffix = periodLabel ? periodLabel.replace(/\s+/g, '_') : new Date().toISOString().split('T')[0];
+  doc.save(`Reservas_Hostal_Saveva_${suffix}.pdf`);
 };
 
-export const exportReservationsExcel = (reservations: Reservation[]) => {
+export const exportReservationsExcel = (reservations: Reservation[], periodLabel?: string) => {
   const data = reservations.map((r) => ({
     'Código Reserva': r.code,
     'Huésped': r.guestName,
@@ -68,10 +69,11 @@ export const exportReservationsExcel = (reservations: Reservation[]) => {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Reservas');
 
-  XLSX.writeFile(workbook, `Reporte_Reservas_Saveva_${new Date().toISOString().split('T')[0]}.xlsx`);
+  const suffix = periodLabel ? periodLabel.replace(/\s+/g, '_') : new Date().toISOString().split('T')[0];
+  XLSX.writeFile(workbook, `Reporte_Reservas_Saveva_${suffix}.xlsx`);
 };
 
-export const exportGuestsPDF = (guests: Guest[]) => {
+export const exportGuestsPDF = (guests: Guest[], periodLabel?: string) => {
   const doc = new jsPDF();
   doc.setFontSize(18);
   doc.text('Directorio de Huéspedes - Hostal Saveva', 14, 20);
@@ -95,10 +97,11 @@ export const exportGuestsPDF = (guests: Guest[]) => {
     headStyles: { fillColor: [16, 185, 129] },
   });
 
-  doc.save(`Huespedes_Hostal_Saveva_${new Date().toISOString().split('T')[0]}.pdf`);
+  const suffix = periodLabel ? periodLabel.replace(/\s+/g, '_') : new Date().toISOString().split('T')[0];
+  doc.save(`Huespedes_Hostal_Saveva_${suffix}.pdf`);
 };
 
-export const exportGuestsExcel = (guests: Guest[]) => {
+export const exportGuestsExcel = (guests: Guest[], periodLabel?: string) => {
   const data = guests.map((g) => ({
     'Nombre': g.name,
     'Apellido': g.surname,
@@ -116,7 +119,8 @@ export const exportGuestsExcel = (guests: Guest[]) => {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Huéspedes');
 
-  XLSX.writeFile(workbook, `Directorio_Huespedes_Saveva_${new Date().toISOString().split('T')[0]}.xlsx`);
+  const suffix = periodLabel ? periodLabel.replace(/\s+/g, '_') : new Date().toISOString().split('T')[0];
+  XLSX.writeFile(workbook, `Directorio_Huespedes_Saveva_${suffix}.xlsx`);
 };
 
 export const exportReceiptPDF = (reservation: Reservation) => {
@@ -174,7 +178,7 @@ export const exportReceiptPDF = (reservation: Reservation) => {
   doc.save(`Recibo_${reservation.code}.pdf`);
 };
 
-export const exportPaymentsPDF = (payments: PaymentRecord[]) => {
+export const exportPaymentsPDF = (payments: PaymentRecord[], periodLabel?: string) => {
   const doc = new jsPDF();
   doc.setFontSize(18);
   doc.text('Arqueo de Caja & Pagos - Hostal Saveva', 14, 20);
@@ -198,10 +202,11 @@ export const exportPaymentsPDF = (payments: PaymentRecord[]) => {
     headStyles: { fillColor: [245, 158, 11] },
   });
 
-  doc.save(`Arqueo_Caja_Saveva_${new Date().toISOString().split('T')[0]}.pdf`);
+  const suffix = periodLabel ? periodLabel.replace(/\s+/g, '_') : new Date().toISOString().split('T')[0];
+  doc.save(`Arqueo_Caja_Saveva_${suffix}.pdf`);
 };
 
-export const exportPaymentsExcel = (payments: PaymentRecord[]) => {
+export const exportPaymentsExcel = (payments: PaymentRecord[], periodLabel?: string) => {
   const data = payments.map((p) => ({
     'Fecha': p.date,
     'Tipo Movimiento': p.type,
@@ -216,6 +221,7 @@ export const exportPaymentsExcel = (payments: PaymentRecord[]) => {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Caja');
 
-  XLSX.writeFile(workbook, `Arqueo_Caja_Saveva_${new Date().toISOString().split('T')[0]}.xlsx`);
+  const suffix = periodLabel ? periodLabel.replace(/\s+/g, '_') : new Date().toISOString().split('T')[0];
+  XLSX.writeFile(workbook, `Arqueo_Caja_Saveva_${suffix}.xlsx`);
 };
 
