@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { getTodayStr } from '@/lib/date-utils';
 import {
   Room,
   Guest,
@@ -217,7 +218,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // (con corte a las 23:59:59 del día en que se abrió) y dejamos listo
         // un turno nuevo para hoy.
         let shiftsToUse = savedCashShifts || [];
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = getTodayStr();
         shiftsToUse = shiftsToUse.map((shift) => {
           const openedDay = shift.openedAt.split('T')[0];
           if (shift.status === 'abierto' && openedDay !== todayStr) {
@@ -355,7 +356,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...guestData,
       id: `guest-${Date.now()}`,
       totalStays: 1,
-      createdAt: new Date().toISOString().split('T')[0],
+      createdAt: getTodayStr(),
     };
 
     setGuests((prev) => [newGuest, ...prev]);
@@ -427,7 +428,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       nights,
       totalAmount,
       pendingAmount,
-      createdAt: new Date().toISOString().split('T')[0],
+      createdAt: getTodayStr(),
     };
 
     setReservations((prev) => [newReservation, ...prev]);
@@ -441,7 +442,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...reservations,
         newReservation,
       ]);
-      const today = new Date().toISOString().split('T')[0];
+      const today = getTodayStr();
       if (remaining <= 0) {
         updateRoomStatus(resData.roomId, resData.checkIn === today ? 'checkin_hoy' : 'reservada');
       }
@@ -649,7 +650,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let receptionist: string;
     let notes: string;
     let type: 'ingreso' | 'egreso' = 'ingreso';
-    let date: string = new Date().toISOString().split('T')[0];
+    let date: string = getTodayStr();
 
     if (typeof paymentOrBookingId === 'object') {
       bookingId = paymentOrBookingId.reservationId || '';
@@ -767,7 +768,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const open = prev.find((s) => s.status === 'abierto');
         if (!open) return prev;
         const openedDay = open.openedAt.split('T')[0];
-        const today = new Date().toISOString().split('T')[0];
+        const today = getTodayStr();
         if (openedDay === today) return prev;
 
         const dayEnd = `${openedDay}T23:59:59`;
@@ -790,6 +791,71 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 60 * 1000);
     return () => clearInterval(interval);
   }, [isLoaded, currentUser, payments]);
+
+  // Re-evalúa cada cierto tiempo el estado "por fecha" de las habitaciones
+  // (reservada / checkin_hoy / checkout_hoy) contra la fecha real de hoy.
+  //
+  // Antes esto solo se calculaba UNA VEZ, en el momento de crear la reserva
+  // o de hacer check-out. Si una reserva se creaba para dentro de 3 días,
+  // quedaba marcada "Reservada" — pero si el usuario dejaba la app abierta
+  // (o volvía a entrar) el día del check-in, nada volvía a recalcular ese
+  // estado, así que a veces quedaba "pegada" en el estado viejo o, al
+  // revés, un check-in de hace varios días seguía figurando como "Hoy".
+  // Este efecto corrige eso: recalcula al cargar la app y luego cada 5
+  // minutos mientras esté abierta.
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    const recomputeDateDrivenRoomStatuses = () => {
+      const today = getTodayStr();
+
+      setRooms((prevRooms) =>
+        prevRooms.map((room) => {
+          // Solo tocamos estados que dependen de la fecha; nunca
+          // mantenimiento, fumigación, uso interno, limpieza, etc.
+          if (!(['reservada', 'checkin_hoy', 'ocupada', 'checkout_hoy'] as RoomState[]).includes(room.status)) {
+            return room;
+          }
+
+          const activeForRoom = reservations.filter(
+            (r) => r.roomId === room.id && (r.status === 'confirmada' || r.status === 'ocupada')
+          );
+
+          // Habitación con huésped ya adentro: solo la marcamos
+          // "checkout_hoy" como aviso informativo si la salida es hoy.
+          if (room.status === 'ocupada' || room.status === 'checkout_hoy') {
+            const occupiedRes = activeForRoom.find((r) => r.status === 'ocupada');
+            if (!occupiedRes) return room; // el check-out real lo procesa performCheckOut
+            const shouldBeCheckoutToday = occupiedRes.checkOut === today;
+            const nextStatus: RoomState = shouldBeCheckoutToday ? 'checkout_hoy' : 'ocupada';
+            return nextStatus !== room.status ? { ...room, status: nextStatus } : room;
+          }
+
+          // Habitación "reservada" o "checkin_hoy": recalculamos según
+          // cupos ocupados (misma regla que al crear la reserva).
+          const confirmedForRoom = activeForRoom.filter((r) => r.status === 'confirmada');
+          if (confirmedForRoom.length === 0) {
+            return room.status !== 'disponible' ? { ...room, status: 'disponible' as RoomState } : room;
+          }
+
+          const occupiedGuests = activeForRoom.reduce((sum, r) => sum + r.guestsCount, 0);
+          const roomIsFull = isExclusiveRoomType(room.type) ? true : occupiedGuests >= room.capacity;
+
+          if (!roomIsFull) {
+            return room.status !== 'disponible' ? { ...room, status: 'disponible' as RoomState } : room;
+          }
+
+          const hasCheckinToday = confirmedForRoom.some((r) => r.checkIn === today);
+          const nextStatus: RoomState = hasCheckinToday ? 'checkin_hoy' : 'reservada';
+          return nextStatus !== room.status ? { ...room, status: nextStatus } : room;
+        })
+      );
+    };
+
+    recomputeDateDrivenRoomStatuses();
+    const interval = setInterval(recomputeDateDrivenRoomStatuses, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [isLoaded, reservations]);
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
