@@ -88,6 +88,7 @@ function PmsApp() {
 
   const [isNewGuestModalOpen, setIsNewGuestModalOpen] = useState(false);
   const [whatsAppResId, setWhatsAppResId] = useState<string | undefined>(undefined);
+  const [whatsAppTemplateType, setWhatsAppTemplateType] = useState<string | undefined>(undefined);
 
   // Tutorial interactivo: se muestra solo (auto) la primera vez que cada
   // usuario inicia sesión en este navegador. Se puede reabrir manualmente
@@ -132,8 +133,9 @@ function PmsApp() {
     setIsCheckOutModalOpen(true);
   };
 
-  const handleOpenWhatsApp = (resId: string) => {
+  const handleOpenWhatsApp = (resId: string, templateType?: string) => {
     setWhatsAppResId(resId);
+    setWhatsAppTemplateType(templateType);
     setActiveTab('whatsapp');
   };
 
@@ -185,7 +187,7 @@ function PmsApp() {
       case 'reportes':
         return <ReportsView />;
       case 'whatsapp':
-        return <WhatsAppView initialResId={whatsAppResId} />;
+        return <WhatsAppView initialResId={whatsAppResId} initialTemplateType={whatsAppTemplateType} />;
       case 'bitacora':
         return <AuditLogView />;
       case 'asistente':
@@ -220,6 +222,7 @@ function PmsApp() {
         onOpenMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         onOpenAiAssistant={() => setIsAiAssistantModalOpen(true)}
         onOpenTour={() => setIsTourOpen(true)}
+        onOpenWhatsApp={handleOpenWhatsApp}
       />
 
       {/* Main Workspace with Sidebar */}
