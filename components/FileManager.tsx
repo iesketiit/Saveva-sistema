@@ -84,7 +84,8 @@ export const FileManager: React.FC<FileManagerProps> = ({
       if (fileInputRef.current) fileInputRef.current.value = '';
       await loadDocuments();
     } catch (err) {
-      alert('Error al guardar el archivo en el servicio de almacenamiento.');
+      const detail = err instanceof Error ? err.message : String(err);
+      alert(`Error al guardar el archivo en el servicio de almacenamiento.\n\n${detail}`);
     } finally {
       setIsUploading(false);
     }
@@ -101,7 +102,8 @@ export const FileManager: React.FC<FileManagerProps> = ({
       if (replaceInputRef.current) replaceInputRef.current.value = '';
       await loadDocuments();
     } catch (err) {
-      alert('Error al reemplazar el archivo.');
+      const detail = err instanceof Error ? err.message : String(err);
+      alert(`Error al reemplazar el archivo.\n\n${detail}`);
     } finally {
       setIsUploading(false);
     }
@@ -114,7 +116,8 @@ export const FileManager: React.FC<FileManagerProps> = ({
       await loadDocuments();
       if (previewDoc?.id === docId) setPreviewDoc(null);
     } catch (err) {
-      alert('Error al eliminar el documento.');
+      const detail = err instanceof Error ? err.message : String(err);
+      alert(`Error al eliminar el documento.\n\n${detail}`);
     }
   };
 
