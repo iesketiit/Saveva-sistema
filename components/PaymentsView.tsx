@@ -5,6 +5,7 @@ import { usePms } from '@/context/PmsContext';
 import { PaymentRecord, PaymentMethod } from '@/types/pms';
 import { getTranslation } from '@/lib/i18n';
 import { exportPaymentsPDF, exportPaymentsExcel } from '@/lib/export-utils';
+import { getTodayStr } from '@/lib/date-utils';
 import { FileManager } from '@/components/FileManager';
 import { StorageService } from '@/lib/storage-service';
 import {
@@ -63,7 +64,7 @@ export const PaymentsView: React.FC = () => {
         type: 'ingreso',
         amount,
         method,
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayStr(),
         recordedBy: currentUser?.name || (currentRole === 'admin' ? 'Administrador Saveva' : 'Recepción Saveva'),
         notes: notes || 'Abono / Pago de reserva',
       });

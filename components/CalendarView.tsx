@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
 import { Reservation, House } from '@/types/pms';
 import { getTranslation } from '@/lib/i18n';
+import { parseLocalDate } from '@/lib/date-utils';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -63,8 +64,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   // Calculate reservation bar style for grid cell placement
   const getReservationSpan = (res: Reservation) => {
-    const checkInDate = new Date(res.checkIn);
-    const checkOutDate = new Date(res.checkOut);
+    const checkInDate = parseLocalDate(res.checkIn);
+    const checkOutDate = parseLocalDate(res.checkOut);
 
     // If reservation starts or ends in current visible month
     const startDay = checkInDate.getMonth() === month && checkInDate.getFullYear() === year ? checkInDate.getDate() : 1;
@@ -215,8 +216,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 // Find all reservations belonging to this room for current month
                 const roomResList = reservations.filter((res) => {
                   if (res.roomId !== room.id || res.status === 'cancelada') return false;
-                  const inD = new Date(res.checkIn);
-                  const outD = new Date(res.checkOut);
+                  const inD = parseLocalDate(res.checkIn);
+                  const outD = parseLocalDate(res.checkOut);
                   return (
                     (inD.getMonth() === month && inD.getFullYear() === year) ||
                     (outD.getMonth() === month && outD.getFullYear() === year)

@@ -3,6 +3,7 @@
 import React from 'react';
 import { usePms } from '@/context/PmsContext';
 import { getTranslation } from '@/lib/i18n';
+import { getTodayStr } from '@/lib/date-utils';
 import {
   BedDouble,
   TrendingUp,
@@ -42,7 +43,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeBookings = reservations.filter((r) => r.status !== 'cancelada');
   const totalPendingPayments = activeBookings.reduce((sum, r) => sum + r.pendingAmount, 0);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayStr();
   const checkinsTodayList = activeBookings.filter((r) => r.checkIn === todayStr && r.status !== 'ocupada');
   const checkoutsTodayList = activeBookings.filter((r) => r.checkOut === todayStr && r.status === 'ocupada');
 

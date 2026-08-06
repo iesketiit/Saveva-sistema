@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { usePms } from '@/context/PmsContext';
 import { getTranslation } from '@/lib/i18n';
+import { getTodayStr } from '@/lib/date-utils';
 import { Sparkles, Send, Bot, User, RefreshCw } from 'lucide-react';
 
 interface ChatMessage {
@@ -55,8 +56,8 @@ export const AiAssistantView: React.FC = () => {
         occupiedRooms: rooms.filter((r) => r.status === 'ocupada').length,
         cleaningRooms: rooms.filter((r) => r.status === 'pendiente_limpieza').length,
         activeReservationsCount: reservations.filter((r) => r.status !== 'cancelada').length,
-        todayCheckinsCount: reservations.filter((r) => r.checkIn === new Date().toISOString().split('T')[0]).length,
-        todayCheckoutsCount: reservations.filter((r) => r.checkOut === new Date().toISOString().split('T')[0]).length,
+        todayCheckinsCount: reservations.filter((r) => r.checkIn === getTodayStr()).length,
+        todayCheckoutsCount: reservations.filter((r) => r.checkOut === getTodayStr()).length,
         totalRevenueMonth: payments.filter((p) => p.type === 'ingreso').reduce((sum, p) => sum + p.amount, 0),
         pendingPaymentsSum: reservations.reduce((sum, r) => sum + r.pendingAmount, 0),
       };
