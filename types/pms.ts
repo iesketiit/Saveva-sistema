@@ -68,9 +68,9 @@ export type BookingChannel = 'Directo' | 'Booking.com' | 'Airbnb' | 'Hostelworld
 export type PaymentMethod =
   | 'Efectivo'
   | 'Transferencia'
-  | 'Transferencia Banco Estado'
+  | 'Nequi / Daviplata'
   | 'Tarjeta'
-  | 'Webpay / Tarjeta'
+  | 'Tarjeta (Datáfono)'
   | 'Dólares USD'
   | 'PayPal'
   | 'Pendiente'
@@ -88,6 +88,20 @@ export interface PaymentRecord {
   method: PaymentMethod;
   receptionist?: string;
   recordedBy: string;
+  notes?: string;
+}
+
+export interface CashShift {
+  id: string;
+  openedAt: string; // ISO datetime
+  closedAt?: string; // ISO datetime
+  openedBy: string;
+  closedBy?: string;
+  status: 'abierto' | 'cerrado';
+  totalIngresos: number;
+  totalEgresos: number;
+  balance: number;
+  autoClosed?: boolean; // true si se cerró solo por el corte automático de medianoche
   notes?: string;
 }
 
